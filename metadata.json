@@ -1,0 +1,8 @@
+{
+  "name": "Nanthasit Hub Studio",
+  "description": "Interactive Hugging Face research hub and AI engineering workbench for Nanthasit Burankum's SakThai models and House of Sak agents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

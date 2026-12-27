@@ -1,0 +1,216 @@
+name: CI Quality & High-Security Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-quality-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+
+jobs:
+  quality-test-build:
+    name: Typecheck, Test, Build & Smoke Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript typecheck & lint
+        run: npm run lint
+
+      - name: Run automated unit and API security tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify bundle integrity and zero leaked secrets in dist/
+        run: |
+          test -f dist/index.html
+          if grep -rnEI '(AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z_-]{20,}|hf_[0-9A-Za-z]{20,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY)' dist; then
+            echo "::error::Potential secret pattern detected in production bundle!"
+            exit 1
+          fi
+
+      - name: Production Express smoke test
+        env:
+          NODE_ENV: production
+          PORT: "3199"
+        run: |
+          npx tsx server.ts > /tmp/server-smoke.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3199/api/v2/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          HEADERS=$(curl -fsSI http://127.0.0.1:3199/api/v2/health)
+          echo "$HEADERS" | grep -qi "x-content-type-options: nosniff"
+          if echo "$HEADERS" | grep -qi "x-powered-by:"; then
+            echo "::error::X-Powered-By header must be disabled!"
+            exit 1
+          fi
+
+          HEALTH_BODY=$(curl -fsS http://127.0.0.1:3199/api/v2/health)
+          echo "$HEALTH_BODY" | grep -q '"status":"ok"'
+
+          ROOT_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:3199/)
+          test "$ROOT_STATUS" -eq 200
+
+          SPA_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:3199/workbench)
+          test "$SPA_STATUS" -eq 200
+
+          API_404_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:3199/api/v2/nonexistent)
+          test "$API_404_STATUS" -eq 404
+
+  dependency-security:
+    name: Dependency Audit & PR Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: GitHub Dependency Review (PRs)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Production dependency vulnerability audit (high/critical)
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --no-audit --no-fund
+          fi
+          npm audit --omit=dev --audit-level=high
+
+  secret-scanning:
+    name: Secret & Credential Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout full history for secret scan
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run TruffleHog verified secret scan
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
+        with:
+          extra_args: --only-verified
+
+      - name: Verify no tracked .env files or raw key literals
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "::error::Tracked .env file detected in repository!"
+            exit 1
+          fi
+
+  trivy-security-scan:
+    name: Trivy Vulnerability, Secret & Misconfig Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy filesystem security scan (SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret,misconfig"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          format: "sarif"
+          output: "trivy-results.sarif"
+          exit-code: "0"
+
+      - name: Upload Trivy SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        continue-on-error: true
+        with:
+          sarif_file: "trivy-results.sarif"
+          category: "trivy-fs"
+
+      - name: Enforce zero CRITICAL/HIGH unignored findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln,secret,misconfig"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          format: "table"
+          exit-code: "1"
