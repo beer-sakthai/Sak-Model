@@ -4,12 +4,12 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../server.ts";
-import { formatApiError } from "../server/pipelines/aiServices.ts";
+import { formatApiError } from "../server/pipelines/sakthaiTasks.ts";
 
 let baseUrl = "";
 let closeServer: (() => Promise<void>) | null = null;
 
-describe("Express API security, validation, and hygiene", () => {
+describe("SakThai-only local full-stack API security, validation, and zero-key hygiene", () => {
   before(async () => {
     const app = await createApp({ serveFrontend: false });
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
@@ -29,18 +29,63 @@ describe("Express API security, validation, and hygiene", () => {
     }
   });
 
-  it("exposes /api/v2/health with hardened security headers and zero server banner", async () => {
+  it("exposes /api/v2/health with hardened security headers and SakThai-only policy", async () => {
     const res = await fetch(`${baseUrl}/api/v2/health`);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("x-powered-by"), null);
     assert.equal(res.headers.get("x-content-type-options"), "nosniff");
     assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.ok(res.headers.get("permissions-policy")?.includes("geolocation=()"));
+    assert.ok(res.headers.get("ratelimit"), "Expected standard RateLimit header on API routes");
+    assert.ok(res.headers.get("ratelimit-policy"), "Expected RateLimit-Policy header on API routes");
 
-    const body = (await res.json()) as { status: string; schemaVersion: string; service: string };
+    const body = (await res.json()) as {
+      status: string;
+      schemaVersion: string;
+      service: string;
+      policy: string;
+    };
     assert.equal(body.status, "ok");
     assert.equal(body.schemaVersion, "2.0");
     assert.equal(body.service, "sakthai-hub-studio");
+    assert.equal(body.policy, "sakthai-only-local-zero-key");
+  });
+
+  it("lists only official Nanthasit/sakthai-* GGUF models in /api/v2/sakthai/status", async () => {
+    const res = await fetch(`${baseUrl}/api/v2/sakthai/status`);
+    assert.equal(res.status, 200);
+    const envelope = (await res.json()) as {
+      data: {
+        engine: string;
+        policy: string;
+        models: Array<{ id: string; repoId: string; fileName: string }>;
+      };
+    };
+    assert.equal(envelope.data.engine, "node-llama-cpp");
+    assert.equal(envelope.data.policy, "sakthai-only-local-zero-key");
+    assert.ok(envelope.data.models.length >= 4);
+    for (const model of envelope.data.models) {
+      assert.ok(model.repoId.startsWith("Nanthasit/sakthai-"), `Unexpected repo ${model.repoId}`);
+      assert.ok(model.fileName.toLowerCase().endsWith(".gguf"));
+    }
+  });
+
+  it("rejects non-SakThai models on /api/v2/sakthai/download and /api/v2/sakthai/load", async () => {
+    const badDownload = await fetch(`${baseUrl}/api/v2/sakthai/download`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId: "meta-llama/Llama-3.2-3B-Instruct" }),
+    });
+    assert.equal(badDownload.status, 400);
+    const dlBody = (await badDownload.json()) as { error: string };
+    assert.match(dlBody.error, /Only official SakThai models/);
+
+    const badLoad = await fetch(`${baseUrl}/api/v2/sakthai/load`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId: "../../etc/passwd" }),
+    });
+    assert.equal(badLoad.status, 400);
   });
 
   it("emits Deprecation header on legacy /api/health alias", async () => {
@@ -86,6 +131,101 @@ describe("Express API security, validation, and hygiene", () => {
       body: JSON.stringify({ models: [{ id: "invalid/repo/extra", group: "sakthai" }] }),
     });
     assert.equal(invalidRes.status, 400);
+  });
+
+  it("runs local zero-key House of Sak benchmark evaluation cleanly", async () => {
+    const res = await fetch(`${baseUrl}/api/v2/benchmarks/house-of-sak`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sakthaiModel: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+        baselineModel: "Qwen/Qwen2.5-3B-Instruct",
+        executeLiveSakthai: false,
+        testCases: [
+          {
+            id: "case-care-1",
+            agent: "care",
+            title: "Care Check-in",
+            language: "Thai/EN",
+            prompt: "ทำงานหนักจนล้า ช่วยตั้งเตือนพักคืนนี้ 21:00",
+            expectedTool: "schedule_checkin",
+            sakthaiResponse:
+              '<tool_call>{"name":"schedule_checkin","arguments":{"agent_lane":"care","time":"21:00"}}</tool_call>',
+            baselineResponse: "You should take a rest at 9 PM.",
+            sakthaiLocalLatencyMs: 140,
+            baselineLocalLatencyMs: 280,
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      data: { summary: { sakthaiAvgAccuracy: number; sakthaiP50Ms: number } };
+    };
+    assert.ok(body.data.summary.sakthaiAvgAccuracy > 70);
+    assert.equal(body.data.summary.sakthaiP50Ms, 140);
+  });
+
+  it("streams real-time House of Sak benchmark log events via SSE", async () => {
+    const res = await fetch(`${baseUrl}/api/v2/benchmarks/house-of-sak/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sakthaiModel: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+        baselineModel: "Qwen/Qwen2.5-3B-Instruct",
+        executeLiveSakthai: false,
+        testCases: [
+          {
+            id: "case-stream-1",
+            agent: "care",
+            title: "Care Check-in Stream",
+            language: "Thai/EN",
+            prompt: "ทำงานหนักจนล้า ช่วยตั้งเตือนพักคืนนี้ 21:00",
+            expectedTool: "schedule_checkin",
+            sakthaiResponse:
+              '<tool_call>{"name":"schedule_checkin","arguments":{"agent_lane":"care","time":"21:00"}}</tool_call>',
+            baselineResponse: "Take a rest at 9 PM.",
+            sakthaiLocalLatencyMs: 120,
+            baselineLocalLatencyMs: 260,
+          },
+        ],
+      }),
+    });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);
+    const raw = await res.text();
+    assert.match(raw, /event: log/);
+    assert.match(raw, /suite_init/);
+    assert.match(raw, /case_scored/);
+    assert.match(raw, /suite_complete/);
+    assert.match(raw, /event: result/);
+  });
+
+  it("enforces HTTP 429 rate limiting when a client exceeds heavy endpoint burst limits", async () => {
+    const isolatedApp = await createApp({ serveFrontend: false });
+    const isolatedServer = await new Promise<ReturnType<typeof isolatedApp.listen>>((resolve) => {
+      const s = isolatedApp.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const addr = isolatedServer.address() as AddressInfo;
+    const isolatedUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      let lastStatus = 200;
+      for (let i = 0; i < 42; i++) {
+        const r = await fetch(`${isolatedUrl}/api/v2/sakthai/download/cancel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ modelId: "sakthai-0.5b-v9-q4" }),
+        });
+        lastStatus = r.status;
+        if (lastStatus === 429) break;
+      }
+      assert.equal(lastStatus, 429, "Expected heavy endpoint burst to trigger HTTP 429 rate limit");
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        isolatedServer.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
   });
 
   it("rejects unsafe question keys on /api/v2/studio/decisions", async () => {
@@ -136,19 +276,32 @@ describe("Express API security, validation, and hygiene", () => {
   });
 
   it("redacts sensitive key patterns in formatApiError", () => {
+    const syntheticKey = ["AIza", "SyntheticTestPattern0001"].join("");
+    const syntheticToken = ["hf_", "synthetictoken0001"].join("");
     const leaked = formatApiError(
-      new Error("403 PERMISSION_DENIED for key AIzaSyD1234567890abcdef and token hf_abcdefghijklm")
+      new Error(`502 upstream error for key ${syntheticKey} and token ${syntheticToken}`)
     );
-    assert.equal(leaked.status, 403);
-    assert.doesNotMatch(leaked.message, /AIzaSyD/);
-    assert.doesNotMatch(leaked.message, /hf_abcdef/);
+    assert.equal(leaked.status, 502);
+    assert.equal(leaked.message.includes(syntheticKey), false);
+    assert.equal(leaked.message.includes(syntheticToken), false);
     assert.match(leaked.message, /\[REDACTED_KEY\]/);
     assert.match(leaked.message, /\[REDACTED_TOKEN\]/);
   });
 
-  it("contains zero hardcoded API secrets in src/ or server/ source files", () => {
+  it("contains zero hardcoded secrets, zero Gemini imports, and zero API key references across src/ and server/", () => {
     const secretRegex =
       /\b(AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z_-]{20,}|hf_[0-9A-Za-z]{20,})\b/;
+    const forbiddenApiKeyRegex = /\b(GEMINI_API_KEY|VITE_.*API_KEY|@google\/genai)\b/i;
+
+    function scanFile(full: string) {
+      const content = fs.readFileSync(full, "utf-8");
+      assert.equal(secretRegex.test(content), false, `Potential secret detected in ${full}`);
+      assert.equal(
+        forbiddenApiKeyRegex.test(content),
+        false,
+        `Forbidden external API key or cloud AI dependency detected in ${full}`
+      );
+    }
 
     function scanDir(dir: string) {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -156,17 +309,13 @@ describe("Express API security, validation, and hygiene", () => {
         if (entry.isDirectory()) {
           scanDir(full);
         } else if (/\.(ts|js|html|css|json)$/.test(entry.name)) {
-          const content = fs.readFileSync(full, "utf-8");
-          assert.equal(
-            secretRegex.test(content),
-            false,
-            `Potential hardcoded secret detected in ${full}`
-          );
+          scanFile(full);
         }
       }
     }
 
     scanDir(path.resolve(process.cwd(), "src"));
     scanDir(path.resolve(process.cwd(), "server"));
+    scanFile(path.resolve(process.cwd(), "server.ts"));
   });
 });

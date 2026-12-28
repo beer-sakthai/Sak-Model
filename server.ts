@@ -2,6 +2,7 @@ import "dotenv/config";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import { createServer as createViteServer } from "vite";
 import {
@@ -10,6 +11,15 @@ import {
   fetchModelComparisonsV2,
   type RepoKind,
 } from "./server/pipelines/hubSource.ts";
+import {
+  cancelSakthaiModelDownload,
+  chatWithSakthai,
+  deleteSakthaiModel,
+  getSakthaiRuntimeStatus,
+  loadSakthaiModel,
+  startSakthaiModelDownload,
+  unloadSakthaiModel,
+} from "./server/pipelines/sakthaiRuntime.ts";
 import {
   analyzeDocumentPipeline,
   evaluateBenchmarkCohortPipeline,
@@ -20,7 +30,7 @@ import {
   runDeepReasoningPipeline,
   runHouseOfSakAgentBenchmarkPipeline,
   runSemanticSearchPipeline,
-} from "./server/pipelines/aiServices.ts";
+} from "./server/pipelines/sakthaiTasks.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
@@ -29,6 +39,18 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024 },
 });
+
+const HOUSE_OF_SAK_PERSONAS: Record<string, string> = {
+  core: "You are SakThai Context, an official bilingual Thai/English AI assistant and structured JSON tool-calling model by Nanthasit Burankum. Answer concisely and accurately.",
+  dream: "You are Dream from House of Sak (powered by SakThai). Help users clarify long-term visions, creative ambitions, and actionable milestones in Thai or English.",
+  hope: "You are Hope from House of Sak (powered by SakThai). Reframe setbacks into calm, practical next steps with grounded encouragement.",
+  care: "You are Care from House of Sak (powered by SakThai). Support burnout recovery, rest, gentle check-ins, and emotional grounding with concise warmth.",
+  joy: "You are Joy from House of Sak (powered by SakThai). Encourage gratitude, creative play, and celebrating meaningful progress.",
+  trust: "You are Trust from House of Sak (powered by SakThai). Guide clear boundaries, honest communication, and safe decision-making.",
+  growth: "You are Growth from House of Sak (powered by SakThai). Design structured study plans, coding routines, and measurable skill milestones.",
+  tools:
+    'You are SakThai Context Tool-Calling Engine. When a user request implies an action, emit a clean <tool_call>{"name":"...","arguments":{...}}</tool_call> block followed by a brief 1-sentence confirmation.',
+};
 
 function setLegacyDeprecationHeaders(res: Response, successorPath: string) {
   res.setHeader("Deprecation", "true");
@@ -134,24 +156,23 @@ async function handleHubCompare(req: Request, res: Response, isV2: boolean) {
 
 async function handleSemanticSearch(req: Request, res: Response, isV2: boolean) {
   try {
-    const { query, items, queryMedia } = req.body as {
+    const { query, items } = req.body as {
       query?: string;
       items?: Array<{ id: string; title: string; text: string }>;
-      queryMedia?: { data: string; mimeType: string };
     };
 
     if (!Array.isArray(items) || items.length === 0) {
       res.status(400).json({ error: "Provide at least one repository or item to rank." });
       return;
     }
-    if (!query?.trim() && !queryMedia?.data) {
-      res.status(400).json({ error: "Provide a text query, image, or audio clip to search." });
+    if (!query?.trim()) {
+      res.status(400).json({ error: "Provide a search query to rank repositories." });
       return;
     }
 
-    const result = await runSemanticSearchPipeline({ query, items, queryMedia });
+    const result = await runSemanticSearchPipeline({ query, items });
     if (isV2) {
-      res.json(wrapV2("gemini-embedding-2", result));
+      res.json(wrapV2("sakthai-local-vectorizer", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/search/semantic");
       res.json(result);
@@ -171,19 +192,19 @@ async function handleGenerateLayers(req: Request, res: Response, isV2: boolean) 
     };
 
     if (!prompt?.trim()) {
-      res.status(400).json({ error: "Enter a diagram or visual prompt first." });
+      res.status(400).json({ error: "Enter a diagram or architecture prompt first." });
       return;
     }
 
     const result = await generateVisualLayersPipeline({ prompt, mode, aspectRatio });
     if (isV2) {
-      res.json(wrapV2("gemini-nano-banana-3", result));
+      res.json(wrapV2("sakthai-local-gguf", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/studio/layers");
       res.json(result);
     }
   } catch (err) {
-    const { status, message } = formatApiError(err, "Nano Banana 3 (gemini-nano-banana-3)");
+    const { status, message } = formatApiError(err);
     res.status(status).json({ error: message });
   }
 }
@@ -199,8 +220,7 @@ async function handleAnalyzeDoc(req: Request, res: Response, isV2: boolean) {
 
     if (!file && !rawText) {
       res.status(400).json({
-        error:
-          "Upload a PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx) file, or load a Hugging Face model card.",
+        error: "Upload a Markdown/text/JSON file or load a Hugging Face model card to analyze locally with SakThai.",
       });
       return;
     }
@@ -216,7 +236,7 @@ async function handleAnalyzeDoc(req: Request, res: Response, isV2: boolean) {
     });
 
     if (isV2) {
-      res.json(wrapV2("gemini-helium", result));
+      res.json(wrapV2("sakthai-local-gguf", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/studio/documents");
       res.json(result);
@@ -229,14 +249,13 @@ async function handleAnalyzeDoc(req: Request, res: Response, isV2: boolean) {
 
 async function handleEvaluateDecisions(req: Request, res: Response, isV2: boolean) {
   try {
-    const { inputText, media, questions } = req.body as {
+    const { inputText, questions } = req.body as {
       inputText?: string;
-      media?: { data: string; mimeType: string; kind: "image" | "document" };
       questions?: Record<string, unknown>;
     };
 
-    if (!inputText?.trim() && !media?.data) {
-      res.status(400).json({ error: "Provide text or an image/PDF input to evaluate." });
+    if (!inputText?.trim()) {
+      res.status(400).json({ error: "Provide text input for SakThai rubric evaluation." });
       return;
     }
     if (!questions || Object.keys(questions).length === 0) {
@@ -253,22 +272,14 @@ async function handleEvaluateDecisions(req: Request, res: Response, isV2: boolea
       }
     }
 
-    const result = await evaluateDecisionRubricPipeline({ inputText, media, questions });
+    const result = await evaluateDecisionRubricPipeline({ inputText, questions });
     if (isV2) {
-      res.json(wrapV2("gemini-decision-2", result));
+      res.json(wrapV2("sakthai-local-gguf", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/studio/decisions");
       res.json(result);
     }
   } catch (err) {
-    const custom = err as { status?: number; promptFeedback?: unknown };
-    if (custom.status === 400 && custom.promptFeedback !== undefined) {
-      res.status(400).json({
-        error: err instanceof Error ? err.message : "Decision evaluation returned no answers.",
-        promptFeedback: custom.promptFeedback,
-      });
-      return;
-    }
     const { status, message } = formatApiError(err);
     res.status(status).json({ error: message });
   }
@@ -284,13 +295,13 @@ async function handleDeepReasoning(req: Request, res: Response, isV2: boolean) {
 
     const result = await runDeepReasoningPipeline({ prompt, context });
     if (isV2) {
-      res.json(wrapV2("gemini-4-carbon", result));
+      res.json(wrapV2("sakthai-local-gguf", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/studio/reasoning");
       res.json(result);
     }
   } catch (err) {
-    const { status, message } = formatApiError(err, "Gemini 4 Carbon (gemini-4-carbon)");
+    const { status, message } = formatApiError(err);
     res.status(status).json({ error: message });
   }
 }
@@ -319,7 +330,7 @@ async function handleBenchmarkEvaluate(req: Request, res: Response, isV2: boolea
 
     const result = await evaluateBenchmarkCohortPipeline(models);
     if (isV2) {
-      res.json(wrapV2("gemini-decision-2", result));
+      res.json(wrapV2("sakthai-local-evaluator", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/benchmarks/evaluate");
       res.json(result);
@@ -355,7 +366,7 @@ async function handleBenchmarkHeadToHead(req: Request, res: Response, isV2: bool
       baselineOutput,
     });
     if (isV2) {
-      res.json(wrapV2("gemini-decision-2", result));
+      res.json(wrapV2("sakthai-local-evaluator", result));
     } else {
       setLegacyDeprecationHeaders(res, "/api/v2/benchmarks/head-to-head");
       res.json(result);
@@ -366,58 +377,108 @@ async function handleBenchmarkHeadToHead(req: Request, res: Response, isV2: bool
   }
 }
 
+type HouseOfSakRequestBody = {
+  sakthaiModel?: string;
+  baselineModel?: string;
+  passThreshold?: number;
+  executeLiveSakthai?: boolean;
+  testCases?: Array<{
+    id: string;
+    agent: "dream" | "hope" | "care" | "joy" | "trust" | "growth";
+    title: string;
+    language: string;
+    prompt: string;
+    expectedTool: string;
+    sakthaiResponse: string;
+    baselineResponse: string;
+    sakthaiLocalLatencyMs?: number | null;
+    baselineLocalLatencyMs?: number | null;
+  }>;
+};
+
+function validateHouseOfSakPayload(body: HouseOfSakRequestBody): string | null {
+  const { executeLiveSakthai, testCases } = body;
+  if (!Array.isArray(testCases) || testCases.length === 0) {
+    return "Provide at least one House of Sak agent test case to run.";
+  }
+
+  const validAgents = new Set(["dream", "hope", "care", "joy", "trust", "growth"]);
+  for (const tc of testCases.slice(0, 12)) {
+    if (
+      !tc?.id ||
+      !validAgents.has(tc.agent) ||
+      !tc.prompt?.trim() ||
+      (!executeLiveSakthai && !tc.sakthaiResponse?.trim()) ||
+      !tc.baselineResponse?.trim()
+    ) {
+      return `Test case "${tc?.id ?? "unknown"}" is missing agent, prompt, or candidate responses.`;
+    }
+  }
+  return null;
+}
+
 async function handleHouseOfSakBenchmark(req: Request, res: Response) {
   try {
-    const { sakthaiModel, baselineModel, passThreshold, testCases } = req.body as {
-      sakthaiModel?: string;
-      baselineModel?: string;
-      passThreshold?: number;
-      testCases?: Array<{
-        id: string;
-        agent: "dream" | "hope" | "care" | "joy" | "trust" | "growth";
-        title: string;
-        language: string;
-        prompt: string;
-        expectedTool: string;
-        sakthaiResponse: string;
-        baselineResponse: string;
-        sakthaiLocalLatencyMs?: number | null;
-        baselineLocalLatencyMs?: number | null;
-      }>;
-    };
-
-    if (!Array.isArray(testCases) || testCases.length === 0) {
-      res.status(400).json({ error: "Provide at least one House of Sak agent test case to run." });
+    const body = (req.body ?? {}) as HouseOfSakRequestBody;
+    const validationErr = validateHouseOfSakPayload(body);
+    if (validationErr) {
+      res.status(400).json({ error: validationErr });
       return;
     }
 
-    const validAgents = new Set(["dream", "hope", "care", "joy", "trust", "growth"]);
-    for (const tc of testCases.slice(0, 12)) {
-      if (
-        !tc?.id ||
-        !validAgents.has(tc.agent) ||
-        !tc.prompt?.trim() ||
-        !tc.sakthaiResponse?.trim() ||
-        !tc.baselineResponse?.trim()
-      ) {
-        res.status(400).json({
-          error: `Test case "${tc?.id ?? "unknown"}" is missing agent, prompt, or candidate responses.`,
-        });
-        return;
-      }
-    }
-
     const result = await runHouseOfSakAgentBenchmarkPipeline({
-      sakthaiModel: sakthaiModel || "Nanthasit/sakthai-context-3b-merged-v8.1",
-      baselineModel: baselineModel || "Qwen/Qwen2.5-3B-Instruct",
-      passThreshold,
-      testCases,
+      sakthaiModel: body.sakthaiModel || "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+      baselineModel: body.baselineModel || "Qwen/Qwen2.5-3B-Instruct",
+      passThreshold: body.passThreshold,
+      executeLiveSakthai: Boolean(body.executeLiveSakthai),
+      testCases: body.testCases!,
     });
 
-    res.json(wrapV2("gemini-decision-2", result));
+    res.json(wrapV2("sakthai-local-gguf", result));
   } catch (err) {
     const { status, message } = formatApiError(err);
     res.status(status).json({ error: message });
+  }
+}
+
+async function handleHouseOfSakBenchmarkStream(req: Request, res: Response) {
+  const body = (req.body ?? {}) as HouseOfSakRequestBody;
+  const validationErr = validateHouseOfSakPayload(body);
+  if (validationErr) {
+    res.status(400).json({ error: validationErr });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  const controller = new AbortController();
+  req.on("close", () => controller.abort());
+
+  const sendEvent = (event: string, payload: unknown) => {
+    if (!res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+    }
+  };
+
+  try {
+    const result = await runHouseOfSakAgentBenchmarkPipeline({
+      sakthaiModel: body.sakthaiModel || "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+      baselineModel: body.baselineModel || "Qwen/Qwen2.5-3B-Instruct",
+      passThreshold: body.passThreshold,
+      executeLiveSakthai: Boolean(body.executeLiveSakthai),
+      signal: controller.signal,
+      testCases: body.testCases!,
+      onLog: (logEvent) => sendEvent("log", logEvent),
+    });
+    sendEvent("result", result);
+    res.end();
+  } catch (err) {
+    const { message } = formatApiError(err);
+    sendEvent("error", { error: message });
+    res.end();
   }
 }
 
@@ -425,6 +486,7 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
   const { serveFrontend = true } = options;
   const app = express();
 
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -434,14 +496,41 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
     next();
   });
 
-  app.use(express.json({ limit: "30mb" }));
+  const apiRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: "Too many API requests. Please wait a moment and try again." },
+  });
 
-  // Healthcheck routes (no secrets or credentials exposed)
+  const heavyOperationRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: "Too many model or inference requests. Please wait before retrying." },
+  });
+
+  const frontendRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 600,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+  });
+
+  app.use(express.json({ limit: "30mb" }));
+  app.use("/api", apiRateLimiter);
+
+  // Healthcheck routes (zero secrets or credentials exposed)
   app.get("/api/v2/health", (_req, res) => {
+    const rt = getSakthaiRuntimeStatus();
     res.json({
       status: "ok",
       schemaVersion: "2.0",
       service: "sakthai-hub-studio",
+      policy: rt.policy,
+      activeSakthaiModel: rt.activeModelId,
       timestamp: new Date().toISOString(),
     });
   });
@@ -452,6 +541,146 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
       service: "sakthai-hub-studio",
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Official SakThai Local GGUF Runtime & Download Routes (Zero API Keys)
+  app.get("/api/v2/sakthai/status", (_req, res) => {
+    res.json(wrapV2("sakthai-local-runtime", getSakthaiRuntimeStatus()));
+  });
+
+  app.post("/api/v2/sakthai/download", heavyOperationRateLimiter, async (req, res) => {
+    try {
+      const modelId = String(req.body?.modelId || "").trim();
+      if (!modelId) {
+        res.status(400).json({ error: "Provide an official SakThai modelId to download." });
+        return;
+      }
+      const progress = await startSakthaiModelDownload(modelId);
+      res.json(wrapV2("sakthai-local-runtime", progress));
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post("/api/v2/sakthai/download/cancel", heavyOperationRateLimiter, (req, res) => {
+    const modelId = String(req.body?.modelId || "").trim();
+    const cancelled = cancelSakthaiModelDownload(modelId);
+    res.json(wrapV2("sakthai-local-runtime", { modelId, cancelled }));
+  });
+
+  app.post("/api/v2/sakthai/load", heavyOperationRateLimiter, async (req, res) => {
+    try {
+      const modelId = String(req.body?.modelId || "").trim();
+      if (!modelId) {
+        res.status(400).json({ error: "Provide an official SakThai modelId to load." });
+        return;
+      }
+      const status = await loadSakthaiModel(modelId);
+      res.json(wrapV2("sakthai-local-runtime", status));
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post("/api/v2/sakthai/unload", heavyOperationRateLimiter, async (_req, res) => {
+    try {
+      await unloadSakthaiModel();
+      res.json(wrapV2("sakthai-local-runtime", getSakthaiRuntimeStatus()));
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.delete("/api/v2/sakthai/models/:id", heavyOperationRateLimiter, async (req, res) => {
+    try {
+      const status = await deleteSakthaiModel(String(req.params.id || ""));
+      res.json(wrapV2("sakthai-local-runtime", status));
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post("/api/v2/sakthai/chat", heavyOperationRateLimiter, async (req, res) => {
+    try {
+      const { message, persona = "core", history = [], temperature = 0.4, maxTokens = 400 } = req.body as {
+        message?: string;
+        persona?: string;
+        history?: Array<{ role: "user" | "assistant"; content: string }>;
+        temperature?: number;
+        maxTokens?: number;
+      };
+
+      if (!message?.trim()) {
+        res.status(400).json({ error: "Enter a message to send to your local SakThai model." });
+        return;
+      }
+
+      const systemPrompt = HOUSE_OF_SAK_PERSONAS[persona] ?? HOUSE_OF_SAK_PERSONAS.core;
+      const result = await chatWithSakthai({
+        systemPrompt,
+        history: Array.isArray(history) ? history : [],
+        message,
+        temperature: typeof temperature === "number" ? Math.min(1.2, Math.max(0, temperature)) : 0.4,
+        maxTokens: typeof maxTokens === "number" ? Math.min(1024, Math.max(32, maxTokens)) : 400,
+      });
+
+      res.json(wrapV2("sakthai-local-gguf", result));
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  app.post("/api/v2/sakthai/chat/stream", heavyOperationRateLimiter, async (req, res) => {
+    const { message, persona = "core", history = [], temperature = 0.4, maxTokens = 420 } = req.body as {
+      message?: string;
+      persona?: string;
+      history?: Array<{ role: "user" | "assistant"; content: string }>;
+      temperature?: number;
+      maxTokens?: number;
+    };
+
+    if (!message?.trim()) {
+      res.status(400).json({ error: "Enter a message to stream from SakThai." });
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders?.();
+
+    const controller = new AbortController();
+    req.on("close", () => controller.abort());
+
+    const sendEvent = (event: string, payload: unknown) => {
+      if (!res.writableEnded) {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+      }
+    };
+
+    try {
+      const systemPrompt = HOUSE_OF_SAK_PERSONAS[persona] ?? HOUSE_OF_SAK_PERSONAS.core;
+      const result = await chatWithSakthai({
+        systemPrompt,
+        history: Array.isArray(history) ? history : [],
+        message,
+        temperature: typeof temperature === "number" ? Math.min(1.2, Math.max(0, temperature)) : 0.4,
+        maxTokens: typeof maxTokens === "number" ? Math.min(1024, Math.max(32, maxTokens)) : 420,
+        signal: controller.signal,
+        onToken: (chunk) => sendEvent("token", { chunk }),
+      });
+      sendEvent("done", result);
+      res.end();
+    } catch (err) {
+      const { message: errMsg } = formatApiError(err);
+      sendEvent("error", { error: errMsg });
+      res.end();
+    }
   });
 
   // Primary v2 Data Pipeline Routes
@@ -472,8 +701,11 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
   app.post("/api/v2/benchmarks/house-of-sak", (req, res) =>
     handleHouseOfSakBenchmark(req, res)
   );
+  app.post("/api/v2/benchmarks/house-of-sak/stream", heavyOperationRateLimiter, (req, res) =>
+    handleHouseOfSakBenchmarkStream(req, res)
+  );
 
-  // Backward-compatible v1 Aliases (emit standard Deprecation headers while preserving contracts)
+  // Backward-compatible v1 Aliases
   app.get("/api/hf/profile", (req, res) => handleHubProfile(req, res, false));
   app.get("/api/hf/readme", (req, res) => handleHubReadme(req, res, false));
   app.post("/api/hf/compare", (req, res) => handleHubCompare(req, res, false));
@@ -505,21 +737,26 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
       app.use(vite.middlewares);
     } else {
       const distDir = path.resolve(process.cwd(), "dist");
-      app.use(express.static(distDir));
-      app.get("*", (_req, res) => {
+      app.use(frontendRateLimiter, express.static(distDir));
+      app.get("*", frontendRateLimiter, (_req, res) => {
         res.sendFile(path.join(distDir, "index.html"));
       });
     }
   }
 
-  // Centralized error handler (prevents leaking stack traces on malformed JSON or upload limits)
+  // Centralized error handler
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof multer.MulterError) {
       const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
       res.status(status).json({ error: `Upload rejected: ${err.message}` });
       return;
     }
-    if (err && typeof err === "object" && "type" in err && (err as { type?: string }).type === "entity.parse.failed") {
+    if (
+      err &&
+      typeof err === "object" &&
+      "type" in err &&
+      (err as { type?: string }).type === "entity.parse.failed"
+    ) {
       res.status(400).json({ error: "Malformed JSON request payload." });
       return;
     }
@@ -532,7 +769,7 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
 async function startServer() {
   const app = await createApp({ serveFrontend: true });
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`SakThai Hub Studio v2 listening on http://0.0.0.0:${PORT}`);
+    console.log(`SakThai Local Hub Studio listening on http://0.0.0.0:${PORT}`);
   });
 }
 

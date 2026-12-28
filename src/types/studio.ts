@@ -36,6 +36,76 @@ export interface HfProfileData {
   syncedAt: string;
 }
 
+export interface SakthaiDownloadProgress {
+  modelId: string;
+  status: "downloading" | "completed" | "error" | "cancelled";
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  speedMbps: number;
+  startedAt: string;
+  error?: string;
+}
+
+export interface SakthaiModelRuntimeEntry {
+  id: string;
+  name: string;
+  repoId: string;
+  fileName: string;
+  quantization: string;
+  parameters: string;
+  sizeBytes: number;
+  recommendedContext: number;
+  ramRequiredGb: number;
+  specialty: string;
+  description: string;
+  recommended: boolean;
+  downloadUrl: string;
+  repoUrl: string;
+  downloaded: boolean;
+  localSizeBytes: number;
+  active: boolean;
+  download: SakthaiDownloadProgress | null;
+}
+
+export interface SakthaiRuntimeStatus {
+  engine: "node-llama-cpp";
+  policy: "sakthai-only-local-zero-key";
+  modelsDir: string;
+  activeModelId: string | null;
+  activeModelName: string | null;
+  activeRepoId: string | null;
+  loadingModelId: string | null;
+  busy: boolean;
+  system: {
+    cpuCores: number;
+    freeMemGb: number;
+    totalMemGb: number;
+  };
+  models: SakthaiModelRuntimeEntry[];
+}
+
+export interface SakthaiInferenceResult {
+  text: string;
+  modelId: string;
+  modelName: string;
+  repoId: string;
+  latencyMs: number;
+  tokensGenerated: number;
+  tokensPerSec: number;
+}
+
+export interface SakthaiChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  persona?: string;
+  modelName?: string;
+  latencyMs?: number;
+  tokensPerSec?: number;
+  timestamp: string;
+}
+
 export interface SemanticMatchResult {
   id: string;
   title: string;
@@ -77,8 +147,11 @@ export type DecisionAnswer =
     };
 
 export type StudioTab =
-  | "repositories"
+  | "chat"
+  | "engine"
   | "agentbench"
+  | "repositories"
+  | "tools"
   | "layers"
   | "documents"
   | "decisions"
@@ -110,6 +183,7 @@ export interface HouseOfSakCaseMetric {
   agent: HouseOfSakAgentId;
   title: string;
   language: string;
+  generatedSakthaiResponse?: string;
   sakthai: {
     routingAccuracy: number;
     predictedAgent: string;
@@ -244,5 +318,3 @@ export interface LocalEvalEntry {
   notes: string;
   recordedAt: string;
 }
-
-

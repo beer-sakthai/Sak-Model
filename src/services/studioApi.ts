@@ -7,6 +7,9 @@ import type {
   HouseOfSakTestCase,
   ModelComparisonSpec,
   RepoKind,
+  SakthaiDownloadProgress,
+  SakthaiInferenceResult,
+  SakthaiRuntimeStatus,
   SemanticMatchResult,
   StructuredDocExtraction,
 } from "../types/studio";
@@ -32,10 +35,7 @@ function unwrapPayload<T>(raw: unknown): T {
   return raw as T;
 }
 
-async function requestV2<T>(
-  url: string,
-  init?: RequestInit
-): Promise<T> {
+async function requestV2<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -49,6 +49,132 @@ async function requestV2<T>(
 }
 
 export const studioApi = {
+  getSakthaiStatus(signal?: AbortSignal) {
+    return requestV2<SakthaiRuntimeStatus>("/api/v2/sakthai/status", { signal });
+  },
+
+  downloadSakthaiModel(modelId: string) {
+    return requestV2<SakthaiDownloadProgress>("/api/v2/sakthai/download", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId }),
+    });
+  },
+
+  cancelSakthaiDownload(modelId: string) {
+    return requestV2<{ modelId: string; cancelled: boolean }>("/api/v2/sakthai/download/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId }),
+    });
+  },
+
+  loadSakthaiModel(modelId: string) {
+    return requestV2<SakthaiRuntimeStatus>("/api/v2/sakthai/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId }),
+    });
+  },
+
+  unloadSakthaiModel() {
+    return requestV2<SakthaiRuntimeStatus>("/api/v2/sakthai/unload", {
+      method: "POST",
+    });
+  },
+
+  deleteSakthaiModel(modelId: string) {
+    return requestV2<SakthaiRuntimeStatus>(
+      `/api/v2/sakthai/models/${encodeURIComponent(modelId)}`,
+      { method: "DELETE" }
+    );
+  },
+
+  chatWithSakthai(payload: {
+    message: string;
+    persona: string;
+    history: Array<{ role: "user" | "assistant"; content: string }>;
+    temperature?: number;
+    maxTokens?: number;
+  }) {
+    return requestV2<SakthaiInferenceResult>("/api/v2/sakthai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async streamSakthaiChat(
+    payload: {
+      message: string;
+      persona: string;
+      history: Array<{ role: "user" | "assistant"; content: string }>;
+      temperature?: number;
+      maxTokens?: number;
+    },
+    handlers: {
+      onToken: (chunk: string) => void;
+      signal?: AbortSignal;
+    }
+  ): Promise<SakthaiInferenceResult> {
+    const res = await fetch("/api/v2/sakthai/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: handlers.signal,
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const msg =
+        body && typeof body === "object" && "error" in body && typeof body.error === "string"
+          ? body.error
+          : `Streaming request failed (HTTP ${res.status}).`;
+      throw new Error(msg);
+    }
+
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw new Error("Streaming response body is unavailable.");
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: SakthaiInferenceResult | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+
+      for (const block of blocks) {
+        let eventName = "message";
+        let dataLine = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) eventName = line.slice(6).trim();
+          if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+        }
+        if (!dataLine) continue;
+        const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+        if (eventName === "token" && typeof parsed.chunk === "string") {
+          handlers.onToken(parsed.chunk);
+        } else if (eventName === "done") {
+          finalResult = parsed as unknown as SakthaiInferenceResult;
+        } else if (eventName === "error") {
+          throw new Error(typeof parsed.error === "string" ? parsed.error : "SakThai inference error.");
+        }
+      }
+    }
+
+    if (!finalResult) {
+      throw new Error("SakThai stream closed before completion.");
+    }
+    return finalResult;
+  },
+
   getHubProfile(author: string, options?: { refresh?: boolean; signal?: AbortSignal }) {
     const qs = new URLSearchParams({ author });
     if (options?.refresh) qs.set("refresh", "true");
@@ -202,6 +328,7 @@ export const studioApi = {
     sakthaiModel: string;
     baselineModel: string;
     passThreshold?: number;
+    executeLiveSakthai?: boolean;
     testCases: HouseOfSakTestCase[];
   }) {
     return requestV2<HouseOfSakBenchmarkResult>("/api/v2/benchmarks/house-of-sak", {

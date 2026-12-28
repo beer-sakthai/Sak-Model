@@ -11,6 +11,10 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { ModelBenchmarkComponent } from "./model-benchmark.component";
+import {
+  LatencySparklineComponent,
+  type LatencySparklinePoint,
+} from "./latency-sparkline.component";
 import type {
   HfRepo,
   HouseOfSakAgentId,
@@ -141,7 +145,7 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
 @Component({
   selector: "app-house-of-sak-workbench",
   standalone: true,
-  imports: [CommonModule, FormsModule, ModelBenchmarkComponent],
+  imports: [CommonModule, FormsModule, ModelBenchmarkComponent, LatencySparklineComponent],
   template: `
     <div class="space-y-8">
       <!-- Top Workbench Header & Suite Mode Switcher -->
@@ -256,6 +260,22 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                (click)="executeLiveSakthai.set(!executeLiveSakthai())"
+                [title]="
+                  activeLocalModel()
+                    ? 'Run each House of Sak prompt directly through your loaded local SakThai GGUF weights'
+                    : 'Download & load a SakThai GGUF in Model Engine to enable live local execution'
+                "
+                [class]="
+                  executeLiveSakthai()
+                    ? 'px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer bg-[var(--accent-tint)] border-[var(--accent)] text-[var(--accent-bright)]'
+                    : 'px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[#2C2C33] text-[#8E919B] hover:text-[#ECECEF]'
+                "
+              >
+                {{ executeLiveSakthai() ? 'Live Local SakThai: ON' : 'Live Local SakThai: OFF' }}
+              </button>
+              <button
+                type="button"
                 (click)="showCaseEditor.set(!showCaseEditor())"
                 class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer"
               >
@@ -276,7 +296,7 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
                 [disabled]="running() || activeCases().length === 0"
                 class="px-5 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
               >
-                {{ running() ? 'Benchmarking Agents...' : 'Run Agent Benchmark (' + activeCases().length + ' Cases)' }}
+                {{ running() ? 'Benchmarking SakThai...' : 'Run Agent Benchmark (' + activeCases().length + ' Cases)' }}
               </button>
             </div>
           </div>
@@ -562,6 +582,20 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
                       </div>
                     </div>
 
+                    <!-- Compact Historical Latency Sparkline -->
+                    @if (agentSparklineSeries(row.agent).length > 0) {
+                      <div class="pt-2 border-t border-[#222228]">
+                        <app-latency-sparkline
+                          [series]="agentSparklineSeries(row.agent)"
+                          [height]="44"
+                          [compact]="true"
+                          [showSecondary]="false"
+                          [activeId]="res.evaluatedAt"
+                          (selectPoint)="selectRunByEvaluatedAt($event)"
+                        ></app-latency-sparkline>
+                      </div>
+                    }
+
                     <!-- Latency Comparison Footer -->
                     <div class="pt-2 border-t border-[#222228] flex items-center justify-between text-[11px] font-mono tabular-nums">
                       <span class="text-[#9EA0AA]">
@@ -678,6 +712,66 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
                   <span>{{ shortModel(res.baselineModel) }}</span>
                 </span>
               </div>
+            </div>
+          </section>
+
+          <!-- Interactive Historical Latency Fluctuations Sparkline Panel -->
+          <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-base font-semibold text-[#ECECEF]">
+                  Historical Latency Fluctuations
+                </h2>
+                <p class="text-xs text-[#7D808A] mt-0.5">
+                  Interactive run-over-run latency curve ({{ history().length }} saved runs). Hover to scrub ms telemetry or click any point to inspect that snapshot.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-1 p-1 bg-[#141418] border border-[#26262C] rounded-lg">
+                  <button
+                    type="button"
+                    (click)="sparklineScope.set('all')"
+                    [class]="
+                      sparklineScope() === 'all'
+                        ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[#23232A] text-[var(--accent-bright)] cursor-pointer'
+                        : 'px-2.5 py-1 text-xs text-[#8E919B] hover:text-[#ECECEF] cursor-pointer'
+                    "
+                  >
+                    Suite P50
+                  </button>
+                  @for (ag of agentMeta; track ag.id) {
+                    <button
+                      type="button"
+                      (click)="sparklineScope.set(ag.id)"
+                      [class]="
+                        sparklineScope() === ag.id
+                          ? 'px-2.5 py-1 text-xs font-semibold rounded bg-[#23232A] text-[var(--accent-bright)] cursor-pointer'
+                          : 'px-2.5 py-1 text-xs text-[#8E919B] hover:text-[#ECECEF] cursor-pointer'
+                      "
+                    >
+                      {{ ag.name }}
+                    </button>
+                  }
+                </div>
+                <button
+                  type="button"
+                  (click)="showSparklineBaseline.set(!showSparklineBaseline())"
+                  class="px-3 py-1.5 text-xs font-mono text-[#B5B7C0] bg-[#141418] border border-[#26262C] hover:border-[var(--accent)] rounded-lg cursor-pointer"
+                >
+                  {{ showSparklineBaseline() ? 'Baseline: Shown' : 'Baseline: Hidden' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-lg bg-[#09090B] border border-[#222228]">
+              <app-latency-sparkline
+                [series]="historicalSparklineSeries()"
+                [height]="132"
+                [compact]="false"
+                [showSecondary]="showSparklineBaseline()"
+                [activeId]="res.evaluatedAt"
+                (selectPoint)="selectRunByEvaluatedAt($event)"
+              ></app-latency-sparkline>
             </div>
           </section>
 
@@ -850,8 +944,62 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
   readonly error = signal<string | null>(null);
   readonly result = signal<HouseOfSakBenchmarkResult | null>(null);
   readonly history = signal<HouseOfSakBenchmarkResult[]>(this.loadHistory());
+  readonly executeLiveSakthai = signal(false);
+  readonly sparklineScope = signal<"all" | HouseOfSakAgentId>("all");
+  readonly showSparklineBaseline = signal(true);
+
+  readonly activeLocalModel = this.api.activeSakthaiModel;
 
   private readonly hubModelsSignal = signal<HfRepo[]>([]);
+
+  readonly historicalSparklineSeries = computed<LatencySparklinePoint[]>(() => {
+    const scope = this.sparklineScope();
+    const runs = [...this.history()].reverse();
+
+    if (runs.length >= 2) {
+      return runs
+        .map((run, idx) => {
+          if (scope === "all") {
+            return {
+              id: run.evaluatedAt,
+              label: `Run #${idx + 1}`,
+              timestamp: run.evaluatedAt,
+              primaryMs: run.summary.sakthaiP50Ms,
+              secondaryMs: run.summary.baselineP50Ms,
+              p95Ms: run.summary.sakthaiP95Ms,
+              accuracy: run.summary.sakthaiAvgAccuracy,
+              modelLabel: this.shortModel(run.sakthaiModel),
+            };
+          }
+          const ag = run.byAgent.find((a) => a.agent === scope);
+          if (!ag) return null;
+          return {
+            id: run.evaluatedAt,
+            label: `Run #${idx + 1}`,
+            timestamp: run.evaluatedAt,
+            primaryMs: ag.sakthaiP50LatencyMs,
+            secondaryMs: ag.baselineP50LatencyMs,
+            accuracy: ag.sakthaiAvgAccuracy,
+            modelLabel: this.shortModel(run.sakthaiModel),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+    }
+
+    const current = this.result() ?? runs[0] ?? null;
+    if (!current) return [];
+    const targetCases =
+      scope === "all" ? current.cases : current.cases.filter((c) => c.agent === scope);
+    return targetCases.map((c) => ({
+      id: current.evaluatedAt,
+      label: c.agent.toUpperCase(),
+      timestamp: current.evaluatedAt,
+      primaryMs: c.sakthai.effectiveLatencyMs,
+      secondaryMs: c.baseline.effectiveLatencyMs,
+      accuracy: c.sakthai.overallAccuracy,
+      modelLabel: this.shortModel(current.sakthaiModel),
+    }));
+  });
 
   readonly sakthaiModelOptions = computed(() => {
     const fromHub = this.hubModelsSignal().map((m) => m.id);
@@ -889,9 +1037,48 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
 
   private saveHistory(next: HouseOfSakBenchmarkResult[]) {
     try {
-      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next.slice(0, 8)));
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next.slice(0, 20)));
     } catch {
       // ignore storage errors
+    }
+  }
+
+  agentSparklineSeries(agent: HouseOfSakAgentId): LatencySparklinePoint[] {
+    const runs = [...this.history()].reverse();
+    const multi = runs
+      .map((run, idx) => {
+        const ag = run.byAgent.find((a) => a.agent === agent);
+        if (!ag) return null;
+        return {
+          id: run.evaluatedAt,
+          label: `Run #${idx + 1}`,
+          primaryMs: ag.sakthaiP50LatencyMs,
+          secondaryMs: ag.baselineP50LatencyMs,
+          accuracy: ag.sakthaiAvgAccuracy,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    if (multi.length > 0) return multi;
+
+    const current = this.result();
+    const ag = current?.byAgent.find((a) => a.agent === agent);
+    if (!current || !ag) return [];
+    return [
+      {
+        id: current.evaluatedAt,
+        label: "Latest",
+        primaryMs: ag.sakthaiP50LatencyMs,
+        secondaryMs: ag.baselineP50LatencyMs,
+        accuracy: ag.sakthaiAvgAccuracy,
+      },
+    ];
+  }
+
+  selectRunByEvaluatedAt(evaluatedAt: string) {
+    const found = this.history().find((r) => r.evaluatedAt === evaluatedAt);
+    if (found) {
+      this.result.set(found);
     }
   }
 
@@ -944,10 +1131,11 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
         sakthaiModel: this.sakthaiModel,
         baselineModel: this.baselineModel,
         passThreshold: this.passThreshold,
+        executeLiveSakthai: this.executeLiveSakthai(),
         testCases: casesToRun,
       });
       this.result.set(data);
-      const updated = [data, ...this.history()].slice(0, 8);
+      const updated = [data, ...this.history()].slice(0, 20);
       this.history.set(updated);
       this.saveHistory(updated);
     } catch (err) {

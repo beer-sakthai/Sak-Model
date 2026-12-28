@@ -180,7 +180,7 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
         ></app-model-benchmark>
       } @else {
         <!-- Mode: Repository Catalog -->
-        <!-- Multimodal Semantic Search (gemini-embedding-2) -->
+        <!-- Bilingual Local Semantic Search (SakThai Vectorizer) -->
         <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div>

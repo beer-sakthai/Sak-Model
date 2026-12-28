@@ -1,6 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { StudioApiService } from "./services/studio-api.service";
+import { SakthaiChatComponent } from "./components/sakthai-chat.component";
+import { SakthaiEngineComponent } from "./components/sakthai-engine.component";
 import { RepositoriesComponent } from "./components/repositories.component";
 import { HouseOfSakWorkbenchComponent } from "./components/house-of-sak-workbench.component";
 import { LayerStudioComponent } from "./components/layer-studio.component";
@@ -10,6 +12,7 @@ import { DeepReasonerComponent } from "./components/deep-reasoner.component";
 import type { HfProfileData, StudioTab } from "../types/studio";
 
 type PaletteEmphasis = "gold" | "silver" | "copper";
+type ToolSubTab = "documents" | "decisions" | "reasoning" | "layers";
 
 const PALETTE_STORAGE_KEY = "sakthai_palette_emphasis";
 
@@ -25,12 +28,18 @@ const PALETTE_OPTIONS: Array<{
 ];
 
 const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
-  { id: "repositories", label: "Repositories" },
+  { id: "chat", label: "SakThai Chat" },
+  { id: "engine", label: "Model Engine" },
   { id: "agentbench", label: "Agent Bench" },
-  { id: "layers", label: "Layer Studio" },
-  { id: "documents", label: "Doc Analyzer" },
-  { id: "decisions", label: "Rubric Judge" },
-  { id: "reasoning", label: "Deep Reasoner" },
+  { id: "repositories", label: "Repositories" },
+  { id: "tools", label: "Studio Tools" },
+];
+
+const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
+  { id: "documents", label: "Doc Analyzer", desc: "Local SakThai summaries & JSON extraction" },
+  { id: "decisions", label: "Rubric Judge", desc: "Local SakThai scoring & verification" },
+  { id: "reasoning", label: "Deep Reasoner", desc: "Local SakThai Qwen2.5/LoRA analysis" },
+  { id: "layers", label: "Diagram Studio", desc: "Local SakThai layered SVG architecture" },
 ];
 
 @Component({
@@ -38,6 +47,8 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
   standalone: true,
   imports: [
     CommonModule,
+    SakthaiChatComponent,
+    SakthaiEngineComponent,
     RepositoriesComponent,
     HouseOfSakWorkbenchComponent,
     LayerStudioComponent,
@@ -47,27 +58,27 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
   ],
   template: `
     <div class="min-h-screen flex flex-col bg-[#070708] text-[#ECECEF]">
-      <!-- Top Bar — Brand, Single-Line Nav, Palette Emphasis Switcher & Hugging Face CTA -->
+      <!-- Top Bar — Clean 3-Zone Contract -->
       <header class="sticky top-0 z-40 bg-[#070708]/95 backdrop-blur-xs border-b border-[#26262C]">
-        <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-          <!-- Brand Wordmark -->
+        <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          <!-- Zone 1: Single-line Brand Wordmark -->
           <button
             type="button"
-            (click)="activeTab.set('repositories')"
+            (click)="navigateTo('chat')"
             class="font-display text-xl font-bold tracking-wide text-[var(--accent-bright)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             SakThai
           </button>
 
-          <!-- Primary Studio Navigation -->
+          <!-- Zone 2: 5 Clean Single-Line Navigation Links -->
           <nav
             aria-label="Primary studio navigation"
-            class="hidden lg:flex items-center gap-6 text-sm font-medium"
+            class="hidden lg:flex items-center gap-7 text-sm font-medium"
           >
             @for (item of navItems; track item.id) {
               <button
                 type="button"
-                (click)="activeTab.set(item.id)"
+                (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
                     ? 'py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[#ECECEF] border-[var(--accent)]'
@@ -79,7 +90,7 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
             }
           </nav>
 
-          <!-- Palette Emphasis Switcher + Hugging Face Action -->
+          <!-- Zone 3: Palette Emphasis & Primary SakThai Engine Action -->
           <div class="flex items-center gap-3 shrink-0">
             <div
               role="group"
@@ -108,14 +119,13 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
               }
             </div>
 
-            <a
-              [href]="'https://huggingface.co/' + encodedAuthor()"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              (click)="navigateTo('engine')"
+              class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors whitespace-nowrap shrink-0 cursor-pointer max-w-[190px]"
             >
-              <span>Hugging Face ↗</span>
-            </a>
+              <span class="truncate">{{ engineActionLabel() }}</span>
+            </button>
           </div>
         </div>
 
@@ -125,7 +135,7 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
             @for (item of navItems; track item.id) {
               <button
                 type="button"
-                (click)="activeTab.set(item.id)"
+                (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
                     ? 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[#ECECEF] border-[var(--accent)]'
@@ -141,6 +151,18 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
 
       <!-- Main Workspace -->
       <main class="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        @if (activeTab() === 'chat') {
+          <app-sakthai-chat (openTab)="navigateTo($event)"></app-sakthai-chat>
+        }
+
+        @if (activeTab() === 'engine') {
+          <app-sakthai-engine (openTab)="navigateTo($event)"></app-sakthai-engine>
+        }
+
+        @if (activeTab() === 'agentbench') {
+          <app-house-of-sak-workbench [hubModels]="hubModels()"></app-house-of-sak-workbench>
+        }
+
         @if (activeTab() === 'repositories') {
           <app-repositories
             [hubData]="hubData()"
@@ -150,37 +172,64 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
             (changeAuthor)="handleAuthorChange($event)"
             (refresh)="loadHubProfile(authorHandle(), true)"
             (sendToTool)="handleSendToTool($event)"
-            (openTab)="activeTab.set($event)"
+            (openTab)="navigateTo($event)"
           ></app-repositories>
         }
 
-        @if (activeTab() === 'agentbench') {
-          <app-house-of-sak-workbench [hubModels]="hubModels()"></app-house-of-sak-workbench>
-        }
+        @if (activeTab() === 'tools') {
+          <section class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#26262C]">
+              <div>
+                <p class="text-xs font-medium text-[var(--accent)]">
+                  Powered Exclusively by Local SakThai GGUF Weights · Zero API Keys
+                </p>
+                <h1 class="font-display text-2xl sm:text-3xl font-semibold text-[#ECECEF] mt-1">
+                  SakThai Studio Tools
+                </h1>
+              </div>
 
-        @if (activeTab() === 'layers') {
-          <app-layer-studio></app-layer-studio>
-        }
+              <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-[#101014] border border-[#26262C] rounded-lg">
+                @for (sub of toolSubItems; track sub.id) {
+                  <button
+                    type="button"
+                    (click)="activeToolSub.set(sub.id)"
+                    [class]="
+                      activeToolSub() === sub.id
+                        ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
+                        : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap'
+                    "
+                  >
+                    {{ sub.label }}
+                  </button>
+                }
+              </div>
+            </div>
 
-        @if (activeTab() === 'documents') {
-          <app-doc-analyzer
-            [incomingDoc]="docHandoff()"
-            (clearIncoming)="docHandoff.set(null)"
-          ></app-doc-analyzer>
-        }
+            @if (activeToolSub() === 'documents') {
+              <app-doc-analyzer
+                [incomingDoc]="docHandoff()"
+                (clearIncoming)="docHandoff.set(null)"
+              ></app-doc-analyzer>
+            }
 
-        @if (activeTab() === 'decisions') {
-          <app-rubric-judge
-            [incomingSample]="decisionHandoff()"
-            (clearIncoming)="decisionHandoff.set(null)"
-          ></app-rubric-judge>
-        }
+            @if (activeToolSub() === 'decisions') {
+              <app-rubric-judge
+                [incomingSample]="decisionHandoff()"
+                (clearIncoming)="decisionHandoff.set(null)"
+              ></app-rubric-judge>
+            }
 
-        @if (activeTab() === 'reasoning') {
-          <app-deep-reasoner
-            [incomingContext]="reasonHandoff()"
-            (clearIncoming)="reasonHandoff.set(null)"
-          ></app-deep-reasoner>
+            @if (activeToolSub() === 'reasoning') {
+              <app-deep-reasoner
+                [incomingContext]="reasonHandoff()"
+                (clearIncoming)="reasonHandoff.set(null)"
+              ></app-deep-reasoner>
+            }
+
+            @if (activeToolSub() === 'layers') {
+              <app-layer-studio></app-layer-studio>
+            }
+          </section>
         }
       </main>
 
@@ -188,7 +237,7 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
       <footer class="border-t border-[#26262C] bg-[#0B0B0D] mt-16">
         <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#7D808A]">
           <p>
-            SakThai · 1 Human. 7 AI Tools. · Live open-source repository workbench for
+            SakThai Local Studio · Exclusively powered by official
             <a
               [href]="'https://huggingface.co/' + encodedAuthor()"
               target="_blank"
@@ -197,8 +246,9 @@ const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
             >
               huggingface.co/{{ authorHandle() }}
             </a>
+            SakThai GGUF models
           </p>
-          <p class="text-[var(--accent-secondary)]">SakThai Context · House of Sak</p>
+          <p class="text-[var(--accent-secondary)]">Zero API Keys · Local llama.cpp Runtime</p>
         </div>
       </footer>
     </div>
@@ -209,9 +259,11 @@ export class AppComponent implements OnInit, OnDestroy {
   private profileController: AbortController | null = null;
 
   readonly navItems = NAV_ITEMS;
+  readonly toolSubItems = TOOL_SUB_ITEMS;
   readonly paletteOptions = PALETTE_OPTIONS;
 
-  readonly activeTab = signal<StudioTab>("repositories");
+  readonly activeTab = signal<StudioTab>("chat");
+  readonly activeToolSub = signal<ToolSubTab>("documents");
   readonly palette = signal<PaletteEmphasis>(this.loadInitialPalette());
   readonly authorHandle = signal("Nanthasit");
   readonly hubData = signal<HfProfileData | null>(null);
@@ -224,6 +276,13 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly docHandoff = signal<{ title: string; content: string } | null>(null);
   readonly decisionHandoff = signal<{ title: string; content: string } | null>(null);
   readonly reasonHandoff = signal<{ title: string; content: string } | null>(null);
+
+  readonly engineActionLabel = computed(() => {
+    const active = this.api.activeSakthaiModel();
+    if (active) return `${active.parameters} ${active.quantization} Active`;
+    if (this.api.hasDownloadingModel()) return "Downloading SakThai...";
+    return "Download SakThai";
+  });
 
   constructor() {
     effect(() => {
@@ -238,7 +297,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.loadHubProfile(this.authorHandle(), false);
+    void this.api.refreshRuntimeStatus();
+    void this.loadHubProfile(this.authorHandle(), false);
   }
 
   ngOnDestroy(): void {
@@ -261,9 +321,19 @@ export class AppComponent implements OnInit, OnDestroy {
     return encodeURIComponent(this.authorHandle());
   }
 
+  navigateTo(tab: StudioTab) {
+    if (tab === "documents" || tab === "decisions" || tab === "reasoning" || tab === "layers") {
+      this.activeToolSub.set(tab);
+      this.activeTab.set("tools");
+    } else {
+      this.activeTab.set(tab);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   handleAuthorChange(next: string) {
     this.authorHandle.set(next);
-    this.loadHubProfile(next, false);
+    void this.loadHubProfile(next, false);
   }
 
   async loadHubProfile(handle: string, refresh = false) {
@@ -295,10 +365,21 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   handleSendToTool(event: { tab: StudioTab; payload: { title: string; content: string } }) {
-    if (event.tab === "documents") this.docHandoff.set(event.payload);
-    if (event.tab === "decisions") this.decisionHandoff.set(event.payload);
-    if (event.tab === "reasoning") this.reasonHandoff.set(event.payload);
-    this.activeTab.set(event.tab);
+    if (event.tab === "documents") {
+      this.docHandoff.set(event.payload);
+      this.activeToolSub.set("documents");
+      this.activeTab.set("tools");
+    } else if (event.tab === "decisions") {
+      this.decisionHandoff.set(event.payload);
+      this.activeToolSub.set("decisions");
+      this.activeTab.set("tools");
+    } else if (event.tab === "reasoning") {
+      this.reasonHandoff.set(event.payload);
+      this.activeToolSub.set("reasoning");
+      this.activeTab.set("tools");
+    } else {
+      this.navigateTo(event.tab);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }
