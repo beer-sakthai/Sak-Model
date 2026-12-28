@@ -288,10 +288,11 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
     assert.match(leaked.message, /\[REDACTED_TOKEN\]/);
   });
 
-  it("contains zero hardcoded secrets, zero Gemini imports, and zero API key references across src/ and server/", () => {
+  it("contains zero hardcoded secrets, zero Gemini imports, zero stale cloud branding, and zero API key references", () => {
     const secretRegex =
       /\b(AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z_-]{20,}|hf_[0-9A-Za-z]{20,})\b/;
     const forbiddenApiKeyRegex = /\b(GEMINI_API_KEY|VITE_.*API_KEY|@google\/genai)\b/i;
+    const staleCloudBrandingRegex = /\b(Nano Banana|Gemini 4|Gemini Decision|Gemini Helium|Gemini Embedding)\b/i;
 
     function scanFile(full: string) {
       const content = fs.readFileSync(full, "utf-8");
@@ -300,6 +301,11 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
         forbiddenApiKeyRegex.test(content),
         false,
         `Forbidden external API key or cloud AI dependency detected in ${full}`
+      );
+      assert.equal(
+        staleCloudBrandingRegex.test(content),
+        false,
+        `Stale cloud AI label detected in ${full}`
       );
     }
 
@@ -317,5 +323,6 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
     scanDir(path.resolve(process.cwd(), "src"));
     scanDir(path.resolve(process.cwd(), "server"));
     scanFile(path.resolve(process.cwd(), "server.ts"));
+    scanFile(path.resolve(process.cwd(), "package.json"));
   });
 });

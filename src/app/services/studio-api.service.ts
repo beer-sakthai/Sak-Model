@@ -143,4 +143,11 @@ export class StudioApiService {
   runHouseOfSakBenchmark(payload: Parameters<typeof studioApi.runHouseOfSakBenchmark>[0]) {
     return studioApi.runHouseOfSakBenchmark(payload);
   }
+
+  streamHouseOfSakBenchmark(
+    payload: Parameters<typeof studioApi.streamHouseOfSakBenchmark>[0],
+    handlers: Parameters<typeof studioApi.streamHouseOfSakBenchmark>[1]
+  ) {
+    return studioApi.streamHouseOfSakBenchmark(payload, handlers);
+  }
 }

@@ -1,4 +1,5 @@
 import type {
+  BenchmarkLogEvent,
   CalibratedModelScore,
   DecisionAnswer,
   HeadToHeadEvalResult,
@@ -336,5 +337,78 @@ export const studioApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+  },
+
+  async streamHouseOfSakBenchmark(
+    payload: {
+      sakthaiModel: string;
+      baselineModel: string;
+      passThreshold?: number;
+      executeLiveSakthai?: boolean;
+      testCases: HouseOfSakTestCase[];
+    },
+    handlers: {
+      onLog: (event: BenchmarkLogEvent) => void;
+      signal?: AbortSignal;
+    }
+  ): Promise<HouseOfSakBenchmarkResult> {
+    const res = await fetch("/api/v2/benchmarks/house-of-sak/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: handlers.signal,
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const msg =
+        body && typeof body === "object" && "error" in body && typeof body.error === "string"
+          ? body.error
+          : `Benchmark stream failed (HTTP ${res.status}).`;
+      throw new Error(msg);
+    }
+
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw new Error("Benchmark stream response body is unavailable.");
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: HouseOfSakBenchmarkResult | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() ?? "";
+
+      for (const block of blocks) {
+        let eventName = "message";
+        let dataLine = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event:")) eventName = line.slice(6).trim();
+          if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+        }
+        if (!dataLine) continue;
+        const parsed = JSON.parse(dataLine) as Record<string, unknown>;
+        if (eventName === "log") {
+          handlers.onLog(parsed as unknown as BenchmarkLogEvent);
+        } else if (eventName === "result") {
+          finalResult = parsed as unknown as HouseOfSakBenchmarkResult;
+        } else if (eventName === "error") {
+          throw new Error(
+            typeof parsed.error === "string" ? parsed.error : "Benchmark execution failed."
+          );
+        }
+      }
+    }
+
+    if (!finalResult) {
+      throw new Error("Benchmark log stream closed before returning final metrics.");
+    }
+    return finalResult;
   },
 };

@@ -15,7 +15,7 @@ import type { StructuredDocExtraction } from "../../types/studio";
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <p class="text-xs text-[#C87D4B]">
-              Gemini Helium · PDF, Word (.docx), Excel (.xlsx) &amp; PowerPoint (.pptx)
+              SakThai Local Document Engine · Markdown, JSON, CSV, Code &amp; Text Extraction
             </p>
             <h1 class="text-2xl font-semibold text-[var(--accent-bright)] mt-1">
               Document &amp; Model Card Analyzer
@@ -112,7 +112,7 @@ import type { StructuredDocExtraction } from "../../types/studio";
               [disabled]="analyzing() || (!file() && !rawText.trim())"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ analyzing() ? 'Analyzing with Gemini Helium...' : 'Run Document Analysis' }}
+              {{ analyzing() ? 'Analyzing locally with SakThai...' : 'Run Document Analysis' }}
             </button>
           </div>
         </form>

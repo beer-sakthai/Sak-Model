@@ -415,7 +415,7 @@ Please let me know if you also want humidity details!`,
             </button>
           </div>
           <p class="text-xs text-[#7D808A]">
-            Gemini Decision 2 calibrated scoring &amp; browser-persisted eval logs
+            SakThai local calibrated scoring &amp; browser-persisted eval logs
           </p>
         </div>
 

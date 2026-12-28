@@ -23,26 +23,102 @@ const PERSONAS: PersonaOption[] = [
   { id: "growth", label: "Growth", role: "Skills & study plans" },
 ];
 
+interface SakCycleStage {
+  id: "dream" | "hope" | "care" | "joy" | "trust" | "growth";
+  step: string;
+  label: string;
+  thai: string;
+  essence: string;
+  prompt: string;
+}
+
+const SAK_CYCLE_STAGES: SakCycleStage[] = [
+  {
+    id: "dream",
+    step: "01",
+    label: "Dream",
+    thai: "ความฝัน",
+    essence: "Clarify vision & long-term milestones",
+    prompt:
+      "I want to build an offline Thai/English edge AI workstation powered by SakThai with zero cloud keys. Outline 3 concrete milestones.",
+  },
+  {
+    id: "hope",
+    step: "02",
+    label: "Hope",
+    thai: "ความหวัง",
+    essence: "Reframe setbacks into calm next steps",
+    prompt:
+      "ผล benchmark รอบนี้ลดลงเล็กน้อย รู้สึกกังวล ช่วยวิเคราะห์มุมมองใหม่และจัดแผนทบทวนแบบใจเย็น 3 ขั้นตอน",
+  },
+  {
+    id: "care",
+    step: "03",
+    label: "Care",
+    thai: "การดูแล",
+    essence: "Protect energy, rest & gentle check-ins",
+    prompt:
+      "วันนี้ทำงานเขียนโค้ดติดกัน 10 ชั่วโมง รู้สึกหมดไฟมาก ช่วยแนะนำวิธีพักใจสั้นๆ พร้อมตั้งเตือนพัก 15 นาที",
+  },
+  {
+    id: "joy",
+    step: "04",
+    label: "Joy",
+    thai: "ความสุข",
+    essence: "Celebrate progress & creative gratitude",
+    prompt:
+      "We just shipped our local SakThai release with passing security checks and real-time terminal telemetry. Capture a gratitude milestone note.",
+  },
+  {
+    id: "trust",
+    step: "05",
+    label: "Trust",
+    thai: "ความเชื่อใจ",
+    essence: "Honest boundaries & safe decisions",
+    prompt:
+      "ทีมขอเพิ่มงานด่วนก่อนวันปล่อยระบบ ช่วยร่างข้อความสื่อสารขอบเขตที่สุภาพ ชัดเจน และสร้างความไว้วางใจทั้งสองฝ่าย",
+  },
+  {
+    id: "growth",
+    step: "06",
+    label: "Growth",
+    thai: "การเติบโต",
+    essence: "Structured habits & measurable craft",
+    prompt:
+      "Design a concise 3-step QLoRA fine-tuning study checklist for improving Thai JSON tool-calling accuracy on a 1.5B SakThai checkpoint.",
+  },
+];
+
 const STARTER_PROMPTS = [
   {
-    label: "Thai/EN Tool Call",
-    persona: "tools",
-    prompt: "ช่วยวางตารางพักผ่อน 15 นาทีตอนบ่ายวันนี้และสร้าง tool call สำหรับ log_care_checkin",
-  },
-  {
-    label: "House of Sak · Care",
-    persona: "care",
-    prompt: "วันนี้ทำงานเขียนโค้ดติดกัน 10 ชั่วโมง รู้สึกหมดไฟมาก ช่วยแนะนำวิธีพักใจสั้นๆ หน่อย",
-  },
-  {
-    label: "Qwen2.5 LoRA Advice",
-    persona: "growth",
-    prompt: "Give a concise 3-step QLoRA fine-tuning checklist for improving Thai JSON tool-calling on a 1.5B model.",
-  },
-  {
-    label: "House of Sak · Dream",
+    label: "01. Dream · Edge Roadmap",
     persona: "dream",
-    prompt: "I want to build an offline Thai/English edge AI workstation that needs zero cloud keys. Outline 3 milestones.",
+    prompt: SAK_CYCLE_STAGES[0].prompt,
+  },
+  {
+    label: "02. Hope · Calm Reframe",
+    persona: "hope",
+    prompt: SAK_CYCLE_STAGES[1].prompt,
+  },
+  {
+    label: "03. Care · Rest Check-in",
+    persona: "care",
+    prompt: SAK_CYCLE_STAGES[2].prompt,
+  },
+  {
+    label: "04. Joy · Win Gratitude",
+    persona: "joy",
+    prompt: SAK_CYCLE_STAGES[3].prompt,
+  },
+  {
+    label: "05. Trust · Clear Boundary",
+    persona: "trust",
+    prompt: SAK_CYCLE_STAGES[4].prompt,
+  },
+  {
+    label: "06. Growth · LoRA Craft",
+    persona: "growth",
+    prompt: SAK_CYCLE_STAGES[5].prompt,
   },
 ];
 
@@ -83,64 +159,125 @@ const STARTER_PROMPTS = [
         </div>
       </div>
 
-      <!-- Quick Onboarding Banner when no SakThai model is active -->
-      @if (!activeModel()) {
-        <div class="p-6 rounded-xl bg-[#111115] border border-[var(--accent-deep)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div class="space-y-2 max-w-2xl">
-            <h2 class="font-display text-xl font-semibold text-[var(--accent-bright)]">
-              Download & Activate SakThai Locally
-            </h2>
-            <p class="text-sm text-[#B5B7C0] leading-relaxed">
-              Only official <code class="font-mono text-xs text-[var(--accent-bright)]">Nanthasit/sakthai-*</code> GGUF models run this application.
-              Download the lightweight <strong>SakThai Context 0.5B v9 (379 MB)</strong> right now or load any downloaded model to start streaming offline inference.
+      <!-- Interactive Sak Cycle Journey Strip (Dream -> Hope -> Care -> Joy -> Trust -> Growth) -->
+      <div class="p-5 rounded-xl bg-[#0F0F12] border border-[#26262C] space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-medium text-[var(--accent)]">
+              House of Sak · Living 6-Stage Cycle
             </p>
-            @if (recommendedModel()?.download?.status === 'downloading') {
-              <div class="pt-2 space-y-1.5 max-w-md">
-                <div class="flex justify-between text-xs font-mono tabular-nums">
-                  <span class="text-[var(--accent-bright)]">
-                    Downloading {{ recommendedModel()!.download!.percent }}%
-                  </span>
-                  <span class="text-[#8E919B]">
-                    {{ formatBytes(recommendedModel()!.download!.downloadedBytes) }} / {{ formatBytes(recommendedModel()!.download!.totalBytes) }}
-                  </span>
-                </div>
-                <div class="h-2 rounded-full bg-[#1D1D24] overflow-hidden">
-                  <div
-                    class="h-full bg-[var(--accent)] transition-all duration-300"
-                    [style.width.%]="recommendedModel()!.download!.percent"
-                  ></div>
-                </div>
-              </div>
-            }
+            <h2 class="text-sm font-semibold text-[#ECECEF] mt-0.5">
+              Dream · Hope · Care · Joy · Trust · Growth
+            </h2>
           </div>
-
-          <div class="flex flex-wrap items-center gap-3 shrink-0">
-            @if (firstDownloadedModel()) {
-              <button
-                type="button"
-                (click)="quickLoad(firstDownloadedModel()!.id)"
-                [disabled]="quickBusy()"
-                class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-              >
-                {{ quickBusy() ? 'Loading into RAM...' : 'Load ' + firstDownloadedModel()!.name }}
-              </button>
-            } @else if (recommendedModel()?.download?.status !== 'downloading') {
-              <button
-                type="button"
-                (click)="quickDownloadRecommended()"
-                [disabled]="quickBusy()"
-                class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-              >
-                Download SakThai 0.5B v9 (379 MB)
-              </button>
-            }
+          <div class="flex items-center gap-3 text-xs">
             <button
               type="button"
-              (click)="openTab.emit('engine')"
-              class="px-4 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#16161B] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              (click)="loadActiveStagePrompt()"
+              class="text-[var(--accent-bright)] hover:underline cursor-pointer whitespace-nowrap"
             >
-              Browse All 6 SakThai GGUFs
+              Load {{ activeSakStage().label }} Prompt
             </button>
+            <span class="text-[#3A3A44]" aria-hidden="true">·</span>
+            <button
+              type="button"
+              (click)="advanceSakCycle()"
+              class="text-[#ECECEF] hover:text-[var(--accent-bright)] cursor-pointer whitespace-nowrap"
+            >
+              Next Stage →
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          @for (stage of sakCycleStages; track stage.id) {
+            <button
+              type="button"
+              (click)="selectSakStage(stage)"
+              [class]="
+                selectedPersona() === stage.id
+                  ? 'p-3 text-left rounded-lg bg-[#19160E] border border-[var(--accent)] transition-colors cursor-pointer'
+                  : 'p-3 text-left rounded-lg bg-[#0B0B0E] border border-[#222228] hover:border-[#3A3A44] transition-colors cursor-pointer'
+              "
+            >
+              <div class="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                <span class="text-[var(--accent)]">{{ stage.step }}</span>
+                <span class="text-[#7D808A]">{{ stage.thai }}</span>
+              </div>
+              <p class="text-xs font-semibold text-[#ECECEF] mt-1">{{ stage.label }}</p>
+              <p class="text-[11px] text-[#8E919B] line-clamp-2 mt-0.5 leading-snug">{{ stage.essence }}</p>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Quick Onboarding & Visitor Instant-Explore Banner when no SakThai model is active -->
+      @if (!activeModel()) {
+        <div class="p-6 rounded-xl bg-[#111115] border border-[var(--accent-deep)] space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="space-y-2 max-w-2xl">
+              <h2 class="font-display text-xl font-semibold text-[var(--accent-bright)]">
+                Welcome to SakThai · Visit &amp; Explore Locally
+              </h2>
+              <p class="text-sm text-[#B5B7C0] leading-relaxed">
+                Only official <code class="font-mono text-xs text-[var(--accent-bright)]">Nanthasit/sakthai-*</code> GGUF models power local inference here with zero API keys.
+                Visitors can immediately run the 6-stage Agent Benchmark &amp; live terminal debugger, browse live Hugging Face releases, or download <strong>SakThai 0.5B v9 (379 MB)</strong> for local chat.
+              </p>
+              @if (recommendedModel()?.download?.status === 'downloading') {
+                <div class="pt-2 space-y-1.5 max-w-md">
+                  <div class="flex justify-between text-xs font-mono tabular-nums">
+                    <span class="text-[var(--accent-bright)]">
+                      Downloading {{ recommendedModel()!.download!.percent }}%
+                    </span>
+                    <span class="text-[#8E919B]">
+                      {{ formatBytes(recommendedModel()!.download!.downloadedBytes) }} / {{ formatBytes(recommendedModel()!.download!.totalBytes) }}
+                    </span>
+                  </div>
+                  <div class="h-2 rounded-full bg-[#1D1D24] overflow-hidden">
+                    <div
+                      class="h-full bg-[var(--accent)] transition-all duration-300"
+                      [style.width.%]="recommendedModel()!.download!.percent"
+                    ></div>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+              @if (firstDownloadedModel()) {
+                <button
+                  type="button"
+                  (click)="quickLoad(firstDownloadedModel()!.id)"
+                  [disabled]="quickBusy()"
+                  class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  {{ quickBusy() ? 'Loading into RAM...' : 'Load ' + firstDownloadedModel()!.name }}
+                </button>
+              } @else if (recommendedModel()?.download?.status !== 'downloading') {
+                <button
+                  type="button"
+                  (click)="quickDownloadRecommended()"
+                  [disabled]="quickBusy()"
+                  class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  Download SakThai 0.5B v9 (379 MB)
+                </button>
+              }
+              <button
+                type="button"
+                (click)="openTab.emit('agentbench')"
+                class="px-4 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#16161B] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Open Agent Bench &amp; Terminal
+              </button>
+              <button
+                type="button"
+                (click)="openTab.emit('repositories')"
+                class="px-4 py-2.5 text-xs font-medium text-[#B5B7C0] bg-[#16161B] border border-[#2C2C34] hover:border-[var(--accent)] hover:text-[#ECECEF] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Explore HF Releases
+              </button>
+            </div>
           </div>
         </div>
       }
@@ -372,10 +509,11 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   @Output() openTab = new EventEmitter<StudioTab>();
 
   readonly personas = PERSONAS;
+  readonly sakCycleStages = SAK_CYCLE_STAGES;
   readonly starterPrompts = STARTER_PROMPTS;
   readonly formatBytes = formatBytes;
 
-  readonly selectedPersona = signal<string>("core");
+  readonly selectedPersona = signal<string>("dream");
   readonly temperature = signal<number>(0.35);
   readonly maxTokens = signal<number>(360);
   readonly draftInput = signal<string>("");
@@ -389,6 +527,10 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   private streamController: AbortController | null = null;
 
   readonly activeModel = this.api.activeSakthaiModel;
+  readonly activeSakStage = computed(() => {
+    const id = this.selectedPersona();
+    return SAK_CYCLE_STAGES.find((s) => s.id === id) ?? SAK_CYCLE_STAGES[0];
+  });
   readonly recommendedModel = computed(
     () => this.api.runtimeStatus()?.models.find((m) => m.recommended) ?? null
   );
@@ -402,6 +544,27 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.streamController?.abort();
+  }
+
+  selectSakStage(stage: SakCycleStage) {
+    this.selectedPersona.set(stage.id);
+    if (!this.draftInput().trim()) {
+      this.draftInput.set(stage.prompt);
+    }
+  }
+
+  loadActiveStagePrompt() {
+    const stage = this.activeSakStage();
+    this.selectedPersona.set(stage.id);
+    this.draftInput.set(stage.prompt);
+  }
+
+  advanceSakCycle() {
+    const currentId = this.selectedPersona();
+    const idx = SAK_CYCLE_STAGES.findIndex((s) => s.id === currentId);
+    const next = SAK_CYCLE_STAGES[(idx + 1) % SAK_CYCLE_STAGES.length];
+    this.selectedPersona.set(next.id);
+    this.draftInput.set(next.prompt);
   }
 
   async quickDownloadRecommended() {

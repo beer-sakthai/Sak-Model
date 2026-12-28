@@ -185,10 +185,10 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 class="text-base font-semibold text-[#ECECEF]">
-                Multimodal Semantic Search
+                Bilingual Semantic Search
               </h2>
               <p class="text-xs text-[#8E919B] mt-0.5">
-                Rank repositories by cosine similarity using Gemini Embedding 2 (text, image, or audio query).
+                Rank repositories by cosine similarity using the local SakThai Bilingual Vectorizer (zero external API keys).
               </p>
             </div>
             @if (semanticMeta(); as meta) {

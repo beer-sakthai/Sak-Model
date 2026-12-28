@@ -2,6 +2,7 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   SimpleChanges,
   computed,
   inject,
@@ -11,11 +12,13 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { ModelBenchmarkComponent } from "./model-benchmark.component";
+import { BenchmarkTerminalComponent } from "./benchmark-terminal.component";
 import {
   LatencySparklineComponent,
   type LatencySparklinePoint,
 } from "./latency-sparkline.component";
 import type {
+  BenchmarkLogEvent,
   HfRepo,
   HouseOfSakAgentId,
   HouseOfSakBenchmarkResult,
@@ -145,7 +148,13 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
 @Component({
   selector: "app-house-of-sak-workbench",
   standalone: true,
-  imports: [CommonModule, FormsModule, ModelBenchmarkComponent, LatencySparklineComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ModelBenchmarkComponent,
+    LatencySparklineComponent,
+    BenchmarkTerminalComponent,
+  ],
   template: `
     <div class="space-y-8">
       <!-- Top Workbench Header & Suite Mode Switcher -->
@@ -237,27 +246,59 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
             </div>
           </div>
 
-          <!-- 6-Agent Filter Strip + Run Actions -->
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs text-[#7D808A] mr-1">Target Agents:</span>
-              @for (ag of agentMeta; track ag.id) {
+          <!-- Sak Cycle 6-Stage Execution Strip + Run Actions -->
+          <div class="space-y-4 pt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs text-[#8E919B]">
+                Sak Cycle Flow · Click stages to include in benchmark run
+              </p>
+              @if (selectedAgents().length < 6) {
+                <button
+                  type="button"
+                  (click)="selectAllAgents()"
+                  class="text-xs text-[var(--accent-bright)] hover:underline cursor-pointer"
+                >
+                  Select Full Sak Cycle (6 Stages)
+                </button>
+              }
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              @for (ag of agentMeta; track ag.id; let idx = $index) {
                 <button
                   type="button"
                   (click)="toggleAgent(ag.id)"
                   [title]="ag.domain"
                   [class]="
-                    selectedAgents().includes(ag.id)
-                      ? 'px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer bg-[var(--accent-tint)] border-[var(--accent)] text-[var(--accent-bright)]'
-                      : 'px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer bg-[#141418] border-[#26262C] text-[#7D808A] hover:text-[#ECECEF]'
+                    activeStreamStage() === ag.id
+                      ? 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#1B1810] border-[var(--accent-bright)]'
+                      : selectedAgents().includes(ag.id)
+                        ? 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[var(--accent-deep)] hover:border-[var(--accent)]'
+                        : 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#0B0B0E] border-[#222228] opacity-60 hover:opacity-100'
                   "
                 >
-                  {{ ag.name }}
+                  <div class="flex items-center justify-between gap-1 text-[11px] font-mono tabular-nums">
+                    <span class="text-[#7D808A]">0{{ idx + 1 }}</span>
+                    <span [class]="stageStatusClass(ag.id)">{{ stageStatusLabel(ag.id) }}</span>
+                  </div>
+                  <p class="text-xs font-semibold text-[#ECECEF] mt-1">{{ ag.name }}</p>
+                  <p class="text-[11px] text-[#7D808A] truncate mt-0.5">{{ ag.domain }}</p>
                 </button>
               }
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                (click)="showTerminal.set(!showTerminal())"
+                [class]="
+                  showTerminal()
+                    ? 'px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer bg-[#191920] border-[var(--accent)] text-[var(--accent-bright)] whitespace-nowrap'
+                    : 'px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[#2C2C33] text-[#8E919B] hover:text-[#ECECEF] whitespace-nowrap'
+                "
+              >
+                Terminal Logs ({{ terminalLogs().length }})
+              </button>
               <button
                 type="button"
                 (click)="executeLiveSakthai.set(!executeLiveSakthai())"
@@ -268,8 +309,8 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
                 "
                 [class]="
                   executeLiveSakthai()
-                    ? 'px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer bg-[var(--accent-tint)] border-[var(--accent)] text-[var(--accent-bright)]'
-                    : 'px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[#2C2C33] text-[#8E919B] hover:text-[#ECECEF]'
+                    ? 'px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer bg-[var(--accent-tint)] border-[var(--accent)] text-[var(--accent-bright)] whitespace-nowrap'
+                    : 'px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[#2C2C33] text-[#8E919B] hover:text-[#ECECEF] whitespace-nowrap'
                 "
               >
                 {{ executeLiveSakthai() ? 'Live Local SakThai: ON' : 'Live Local SakThai: OFF' }}
@@ -277,7 +318,7 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
               <button
                 type="button"
                 (click)="showCaseEditor.set(!showCaseEditor())"
-                class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer"
+                class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {{ showCaseEditor() ? 'Hide Test Cases' : 'Edit Suite (' + activeCases().length + ')' }}
               </button>
@@ -285,19 +326,29 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
                 <button
                   type="button"
                   (click)="exportBenchmarkCsv()"
-                  class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer"
+                  class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Export CSV
                 </button>
               }
-              <button
-                type="button"
-                (click)="runSuite()"
-                [disabled]="running() || activeCases().length === 0"
-                class="px-5 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {{ running() ? 'Benchmarking SakThai...' : 'Run Agent Benchmark (' + activeCases().length + ' Cases)' }}
-              </button>
+              @if (running()) {
+                <button
+                  type="button"
+                  (click)="stopSuite()"
+                  class="px-4 py-2 text-xs font-semibold text-[#ECECEF] bg-[#21150D] border border-[var(--accent-secondary)] rounded-lg hover:border-[var(--accent-bright)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Stop Run
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  (click)="runSuite()"
+                  [disabled]="activeCases().length === 0"
+                  class="px-5 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  Run Agent Benchmark ({{ activeCases().length }} Cases)
+                </button>
+              }
             </div>
           </div>
 
@@ -312,6 +363,16 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
       @if (workbenchMode() === 'specs') {
         <app-model-benchmark [hubModels]="hubModels"></app-model-benchmark>
       } @else {
+        <!-- Live SSE Execution Terminal Debugger -->
+        @if (showTerminal()) {
+          <app-benchmark-terminal
+            [logs]="terminalLogs()"
+            [streaming]="running()"
+            [activeModel]="shortModel(sakthaiModel)"
+            (clearLogs)="terminalLogs.set([])"
+            (stopStream)="stopSuite()"
+          ></app-benchmark-terminal>
+        }
         <!-- Collapsible Test Case & Local Latency Editor -->
         @if (showCaseEditor()) {
           <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-5">
@@ -914,8 +975,9 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
     </div>
   `,
 })
-export class HouseOfSakWorkbenchComponent implements OnChanges {
+export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
   private readonly api = inject(StudioApiService);
+  private benchController: AbortController | null = null;
 
   @Input() hubModels: HfRepo[] = [];
 
@@ -935,6 +997,9 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
     DEFAULT_TEST_CASES.map((tc) => ({ ...tc }))
   );
   readonly showCaseEditor = signal(false);
+  readonly showTerminal = signal(true);
+  readonly terminalLogs = signal<BenchmarkLogEvent[]>([]);
+  readonly activeStreamStage = signal<HouseOfSakAgentId | null>(null);
 
   sakthaiModel = "Nanthasit/sakthai-context-3b-merged-v8.1";
   baselineModel = "Qwen/Qwen2.5-3B-Instruct";
@@ -1024,6 +1089,10 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
     }
   }
 
+  ngOnDestroy(): void {
+    this.benchController?.abort();
+  }
+
   private loadHistory(): HouseOfSakBenchmarkResult[] {
     try {
       const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -1092,6 +1161,32 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
     });
   }
 
+  selectAllAgents() {
+    this.selectedAgents.set(["dream", "hope", "care", "joy", "trust", "growth"]);
+  }
+
+  stageStatusLabel(agent: HouseOfSakAgentId): string {
+    if (this.activeStreamStage() === agent) return "ACTIVE";
+    const res = this.result();
+    const summary = res?.byAgent.find((a) => a.agent === agent);
+    if (summary) {
+      return `${summary.sakthaiAvgAccuracy}%`;
+    }
+    return this.selectedAgents().includes(agent) ? "READY" : "OFF";
+  }
+
+  stageStatusClass(agent: HouseOfSakAgentId): string {
+    if (this.activeStreamStage() === agent) return "text-[var(--accent-bright)] font-semibold";
+    const res = this.result();
+    const summary = res?.byAgent.find((a) => a.agent === agent);
+    if (summary) {
+      return summary.sakthaiPassRate >= 50
+        ? "text-[var(--accent)] font-semibold"
+        : "text-[var(--accent-secondary)] font-semibold";
+    }
+    return this.selectedAgents().includes(agent) ? "text-[#9EA0AA]" : "text-[#565863]";
+  }
+
   addCustomCase() {
     const idx = this.testCases().length + 1;
     this.testCases.update((prev) => [
@@ -1119,31 +1214,72 @@ export class HouseOfSakWorkbenchComponent implements OnChanges {
     this.testCases.set(DEFAULT_TEST_CASES.map((tc) => ({ ...tc })));
   }
 
+  stopSuite() {
+    this.benchController?.abort();
+    this.running.set(false);
+    this.activeStreamStage.set(null);
+  }
+
   async runSuite() {
     const casesToRun = this.activeCases();
-    if (casesToRun.length === 0) return;
+    if (casesToRun.length === 0 || this.running()) return;
+
+    this.benchController?.abort();
+    const controller = new AbortController();
+    this.benchController = controller;
 
     this.running.set(true);
     this.error.set(null);
+    this.showTerminal.set(true);
+    this.terminalLogs.set([]);
+    this.activeStreamStage.set(null);
 
     try {
-      const data = await this.api.runHouseOfSakBenchmark({
-        sakthaiModel: this.sakthaiModel,
-        baselineModel: this.baselineModel,
-        passThreshold: this.passThreshold,
-        executeLiveSakthai: this.executeLiveSakthai(),
-        testCases: casesToRun,
-      });
+      const data = await this.api.streamHouseOfSakBenchmark(
+        {
+          sakthaiModel: this.sakthaiModel,
+          baselineModel: this.baselineModel,
+          passThreshold: this.passThreshold,
+          executeLiveSakthai: this.executeLiveSakthai(),
+          testCases: casesToRun,
+        },
+        {
+          signal: controller.signal,
+          onLog: (logEvent) => {
+            this.terminalLogs.update((prev) => [...prev, logEvent]);
+            if (logEvent.agent) {
+              this.activeStreamStage.set(logEvent.agent);
+            }
+          },
+        }
+      );
       this.result.set(data);
       const updated = [data, ...this.history()].slice(0, 20);
       this.history.set(updated);
       this.saveHistory(updated);
     } catch (err) {
-      this.error.set(
-        err instanceof Error ? err.message : "Failed to run House of Sak agent benchmark."
-      );
+      if (!controller.signal.aborted) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to run House of Sak agent benchmark.";
+        this.error.set(msg);
+        this.terminalLogs.update((prev) => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            ts: new Date().toISOString(),
+            elapsedMs: prev.length > 0 ? prev[prev.length - 1].elapsedMs : 0,
+            level: "error",
+            stage: "stream_error",
+            message: msg,
+          },
+        ]);
+      }
     } finally {
       this.running.set(false);
+      this.activeStreamStage.set(null);
+      if (this.benchController === controller) {
+        this.benchController = null;
+      }
     }
   }
 

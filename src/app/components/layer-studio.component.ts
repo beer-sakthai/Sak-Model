@@ -110,7 +110,7 @@ function normalizeHex(color: string | null): string | null {
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <p class="text-xs text-[#C87D4B]">
-              Nano Banana 3 · Editable Layered SVG, Cutouts &amp; Model Diagrams
+              SakThai Local Vector Studio · Editable Layered SVG &amp; Model Architecture Diagrams
             </p>
             <h1 class="text-2xl font-semibold text-[var(--accent-bright)] mt-1">
               Editable Layer Studio
@@ -198,7 +198,7 @@ function normalizeHex(color: string | null): string | null {
               [disabled]="generating() || !prompt.trim()"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ generating() ? 'Generating with Nano Banana 3...' : 'Generate Visual' }}
+              {{ generating() ? 'Synthesizing locally with SakThai...' : 'Generate Visual' }}
             </button>
           </div>
         </form>
@@ -534,19 +534,19 @@ export class LayerStudioComponent {
         this.svgMarkup.set(sanitizeSvg(data.svg));
         this.rasterPreviewUrl.set(data.previewDataUrl || null);
         this.preferRaster.set(false);
-        this.sourceOrigin.set("Generated with Nano Banana 3 (Layered SVG)");
+        this.sourceOrigin.set("Synthesized locally with SakThai (Layered SVG)");
       } else if (data.previewDataUrl) {
         this.rasterPreviewUrl.set(data.previewDataUrl);
         this.preferRaster.set(true);
         this.sourceOrigin.set(
           this.mode === "transparent_cutout"
-            ? "Generated with Nano Banana 3 (Transparent Cutout)"
-            : "Generated with Nano Banana 3 (1K Image)"
+            ? "Synthesized locally with SakThai (Cutout)"
+            : "Synthesized locally with SakThai (Preview)"
         );
       }
     } catch (err) {
       this.error.set(
-        err instanceof Error ? err.message : "Network error while calling Nano Banana 3 layer generator."
+        err instanceof Error ? err.message : "Network error while calling SakThai local layer generator."
       );
     } finally {
       this.generating.set(false);

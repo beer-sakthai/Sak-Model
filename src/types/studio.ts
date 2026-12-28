@@ -243,6 +243,20 @@ export interface HouseOfSakBenchmarkResult {
   cases: HouseOfSakCaseMetric[];
 }
 
+export type BenchmarkLogLevel = "info" | "agent" | "runtime" | "metric" | "warn" | "error";
+
+export interface BenchmarkLogEvent {
+  id: string;
+  ts: string;
+  elapsedMs: number;
+  level: BenchmarkLogLevel;
+  stage: string;
+  agent?: HouseOfSakAgentId;
+  caseId?: string;
+  message: string;
+  detail?: string;
+}
+
 export interface ModelComparisonSpec {
   id: string;
   shortName: string;

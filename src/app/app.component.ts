@@ -237,7 +237,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
       <footer class="border-t border-[#26262C] bg-[#0B0B0D] mt-16">
         <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#7D808A]">
           <p>
-            SakThai Local Studio · Exclusively powered by official
+            SakThai · House of Sak (Dream · Hope · Care · Joy · Trust · Growth) ·
             <a
               [href]="'https://huggingface.co/' + encodedAuthor()"
               target="_blank"
@@ -246,9 +246,17 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             >
               huggingface.co/{{ authorHandle() }}
             </a>
-            SakThai GGUF models
           </p>
-          <p class="text-[var(--accent-secondary)]">Zero API Keys · Local llama.cpp Runtime</p>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[var(--accent-secondary)]">Zero API Keys · Local llama.cpp Runtime</span>
+            <button
+              type="button"
+              (click)="copyVisitLink()"
+              class="px-3 py-1.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#26262C] hover:border-[var(--accent)] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {{ visitLinkCopied() ? 'Link Copied' : 'Share Visit Link' }}
+            </button>
+          </div>
         </div>
       </footer>
     </div>
@@ -276,6 +284,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly docHandoff = signal<{ title: string; content: string } | null>(null);
   readonly decisionHandoff = signal<{ title: string; content: string } | null>(null);
   readonly reasonHandoff = signal<{ title: string; content: string } | null>(null);
+  readonly visitLinkCopied = signal(false);
 
   readonly engineActionLabel = computed(() => {
     const active = this.api.activeSakthaiModel();
@@ -319,6 +328,16 @@ export class AppComponent implements OnInit, OnDestroy {
 
   encodedAuthor(): string {
     return encodeURIComponent(this.authorHandle());
+  }
+
+  async copyVisitLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      this.visitLinkCopied.set(true);
+      setTimeout(() => this.visitLinkCopied.set(false), 2000);
+    } catch {
+      // Clipboard API unavailable in restricted context
+    }
   }
 
   navigateTo(tab: StudioTab) {

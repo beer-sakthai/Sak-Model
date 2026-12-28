@@ -91,7 +91,7 @@ const SUITE_QUESTIONS = {
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <p class="text-xs text-[#C87D4B]">
-              Gemini Decision 2 · Zero-Output-Token Calibrated Probabilities
+              SakThai Local Rubric Judge · Calibrated Probabilities &amp; Structured Scoring
             </p>
             <h1 class="text-2xl font-semibold text-[var(--accent-bright)] mt-1">
               Sort, Score &amp; Decide Workbench

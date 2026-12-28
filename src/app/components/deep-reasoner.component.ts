@@ -31,7 +31,7 @@ const DEEP_PRESETS = [
       <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-5">
         <div>
           <p class="text-xs text-[#C87D4B]">
-            Gemini 4 Carbon · High Thinking Depth · Fine-Tuning &amp; Systems Architecture
+            SakThai Local GGUF · Structured Reasoning · Fine-Tuning &amp; Systems Architecture
           </p>
           <h1 class="text-2xl font-semibold text-[var(--accent-bright)] mt-1">Deep Reasoning Lab</h1>
           <p class="text-sm text-[#B5B7C0] mt-1 max-w-3xl">
