@@ -47,7 +47,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
     <div class="min-h-screen flex flex-col text-[#ECECEF]">
       <!-- Top Bar — Clean 3-Zone Architectural Header -->
       <header class="sticky top-0 z-40 bg-[#070708]/92 backdrop-blur-md">
-        <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div class="max-w-[1320px] mx-auto px-3.5 sm:px-6 lg:px-8 h-15 sm:h-16 flex items-center justify-between gap-3 sm:gap-8">
           <!-- Zone 1: SakThai Metallic Crest + Wordmark -->
           <button
             type="button"
@@ -127,7 +127,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
               type="button"
               data-sound="tab"
               (click)="navigateTo('engine')"
-              class="gold-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer max-w-[200px]"
+              class="gold-btn inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer max-w-[144px] sm:max-w-[200px]"
             >
               <span class="truncate">{{ engineActionLabel() }}</span>
             </button>
@@ -135,8 +135,8 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
         </div>
 
         <!-- Mobile & Tablet scrollable nav strip -->
-        <div class="lg:hidden border-t border-[#1D1D22] px-4 overflow-x-auto">
-          <div class="flex items-center gap-5 h-11">
+        <div class="lg:hidden border-t border-[#1D1D22] px-3.5 overflow-x-auto">
+          <div class="flex items-center gap-5 h-12">
             @for (item of navItems; track item.id) {
               <button
                 type="button"
@@ -144,8 +144,8 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
                 (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
-                    ? 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[var(--accent-bright)] border-[var(--accent)]'
-                    : 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[#8E919B] border-transparent'
+                    ? 'text-xs font-semibold whitespace-nowrap shrink-0 py-2.5 border-b-2 cursor-pointer text-[var(--accent-bright)] border-[var(--accent)]'
+                    : 'text-xs font-medium whitespace-nowrap shrink-0 py-2.5 border-b-2 cursor-pointer text-[#8E919B] border-transparent'
                 "
               >
                 {{ item.label }}
@@ -157,7 +157,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
       </header>
 
       <!-- Main Workspace -->
-      <main class="flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main class="flex-1 max-w-[1320px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10">
         @if (activeTab() === 'chat') {
           <app-sakthai-chat (openTab)="navigateTo($event)"></app-sakthai-chat>
         }

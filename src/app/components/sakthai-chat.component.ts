@@ -9,7 +9,11 @@ import {
   SakCycleFlowComponent,
   type SakCycleStageDetail,
 } from "./sak-cycle-flow.component";
-import type { SakthaiChatMessage, StudioTab } from "../../types/studio";
+import { SakthaiArenaComponent } from "./sakthai-arena.component";
+import { SakCycleJournalComponent } from "./sak-cycle-journal.component";
+import type { HouseOfSakAgentId, SakthaiChatMessage, StudioTab } from "../../types/studio";
+
+const TOUR_DISMISSED_KEY = "sakthai_first_visit_tour_dismissed_v1";
 
 interface PersonaOption {
   id: string;
@@ -64,7 +68,14 @@ const STARTER_PROMPTS = [
 @Component({
   selector: "app-sakthai-chat",
   standalone: true,
-  imports: [CommonModule, FormsModule, MarkdownPipe, SakCycleFlowComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MarkdownPipe,
+    SakCycleFlowComponent,
+    SakthaiArenaComponent,
+    SakCycleJournalComponent,
+  ],
   template: `
     <section class="space-y-8">
       <!-- Editorial Obsidian, Gold, Copper & Silver Hero Gallery -->
@@ -192,6 +203,159 @@ const STARTER_PROMPTS = [
         </div>
       </div>
 
+      <!-- Guided First-Visit Tour (Shown before first GGUF pull, re-openable anytime) -->
+      @if (showFirstVisitTour() && !activeModel()) {
+        <div class="atelier-panel atelier-card-gold rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--accent-bright)]">
+                Welcome Tour · Zero API Keys · Instant Hands-On Preview
+              </p>
+              <h2 class="font-display text-lg sm:text-xl font-semibold text-[#ECECEF] mt-0.5">
+                Start exploring SakThai in 3 quick steps
+              </h2>
+            </div>
+            <button
+              type="button"
+              (click)="dismissTour()"
+              class="self-start sm:self-center text-xs font-mono text-[#8E919B] hover:text-[#ECECEF] cursor-pointer"
+            >
+              Dismiss Tour ×
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div class="p-4 rounded-xl bg-[#0B0B0E] border border-[#24242C] flex flex-col justify-between gap-3">
+              <div class="space-y-1">
+                <p class="text-[11px] font-mono text-[var(--accent-bright)]">STEP 01 · INSTANT</p>
+                <p class="text-sm font-semibold text-[#ECECEF]">Run the 6-Agent Benchmark</p>
+                <p class="text-xs text-[#9EA0AA] leading-relaxed">
+                  Watch live SSE terminal logs, regression diffing, and accuracy sparklines right now with zero downloads.
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="openTab.emit('agentbench')"
+                class="w-full px-3 py-2 text-xs font-semibold text-[#ECECEF] bg-[#15151A] border border-[#2E2E38] hover:border-[var(--accent)] rounded-lg cursor-pointer"
+              >
+                Launch Instant Benchmark →
+              </button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0B0B0E] border border-[#24242C] flex flex-col justify-between gap-3">
+              <div class="space-y-1">
+                <p class="text-[11px] font-mono text-[#C0C2C9]">STEP 02 · INTERACTIVE</p>
+                <p class="text-sm font-semibold text-[#ECECEF]">Compare GGUFs &amp; Journal</p>
+                <p class="text-xs text-[#9EA0AA] leading-relaxed">
+                  Test two SakThai sizes side-by-side in Dual Arena or capture reflections across all 6 Sak Cycle stages.
+                </p>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  (click)="atelierMode.set('arena')"
+                  class="px-2.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#15151A] border border-[#2E2E38] hover:border-[var(--accent)] rounded-lg cursor-pointer"
+                >
+                  Open Arena
+                </button>
+                <button
+                  type="button"
+                  (click)="atelierMode.set('journal')"
+                  class="px-2.5 py-2 text-xs font-medium text-[#C0C2C9] bg-[#15151A] border border-[#2E2E38] hover:border-[var(--accent-secondary)] rounded-lg cursor-pointer"
+                >
+                  Open Journal
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#14110B] border border-[#4D3D1A] flex flex-col justify-between gap-3">
+              <div class="space-y-1">
+                <p class="text-[11px] font-mono text-[var(--accent-secondary)]">STEP 03 · ONE-CLICK LOCAL AI</p>
+                <p class="text-sm font-semibold text-[#ECECEF]">Pull SakThai 0.5B v9 (379 MB)</p>
+                <p class="text-xs text-[#9EA0AA] leading-relaxed">
+                  Stream official local GGUF weights from Hugging Face to unlock private offline CPU inference.
+                </p>
+              </div>
+              @if (firstDownloadedModel()) {
+                <button
+                  type="button"
+                  (click)="quickLoad(firstDownloadedModel()!.id)"
+                  [disabled]="quickBusy()"
+                  class="gold-btn w-full px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  {{ quickBusy() ? 'Loading...' : 'Load ' + firstDownloadedModel()!.name }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  (click)="quickDownloadRecommended()"
+                  [disabled]="quickBusy() || recommendedModel()?.download?.status === 'downloading'"
+                  class="gold-btn w-full px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-50"
+                >
+                  {{ recommendedModel()?.download?.status === 'downloading' ? 'Downloading 0.5B v9...' : 'Pull SakThai 0.5B v9 Now' }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- Atelier Sub-Workspace Switcher: Live Chat | Dual GGUF Arena | Sak Cycle Journal -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
+        <div class="flex items-center gap-1 p-1 bg-[#0C0C0F] border border-[#24242C] rounded-xl overflow-x-auto max-w-full">
+          <button
+            type="button"
+            (click)="atelierMode.set('chat')"
+            [class]="
+              atelierMode() === 'chat'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+            "
+          >
+            Live Chat &amp; Flow
+          </button>
+          <button
+            type="button"
+            (click)="atelierMode.set('arena')"
+            [class]="
+              atelierMode() === 'arena'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+            "
+          >
+            Dual GGUF Arena
+          </button>
+          <button
+            type="button"
+            (click)="atelierMode.set('journal')"
+            [class]="
+              atelierMode() === 'journal'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+            "
+          >
+            Sak Cycle Journal
+          </button>
+        </div>
+
+        @if (!showFirstVisitTour() && !activeModel()) {
+          <button
+            type="button"
+            (click)="reopenTour()"
+            class="self-start sm:self-center text-xs font-mono text-[#8E919B] hover:text-[var(--accent-bright)] cursor-pointer whitespace-nowrap"
+          >
+            Show Welcome Tour
+          </button>
+        }
+      </div>
+
+      @if (atelierMode() === 'arena') {
+        <app-sakthai-arena (openTab)="openTab.emit($event)"></app-sakthai-arena>
+      } @else if (atelierMode() === 'journal') {
+        <app-sak-cycle-journal
+          (reflectWithSakthai)="handleJournalReflection($event)"
+        ></app-sak-cycle-journal>
+      } @else {
       <!-- Interactive 6-Stage Sak Cycle Orbital Flow & Stage Details -->
       <app-sak-cycle-flow
         [selectedStageId]="selectedPersona()"
@@ -427,6 +591,7 @@ const STARTER_PROMPTS = [
           </form>
         </div>
       </div>
+      }
     </section>
   `,
 })
@@ -438,6 +603,8 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   readonly starterPrompts = STARTER_PROMPTS;
   readonly formatBytes = formatBytes;
 
+  readonly atelierMode = signal<"chat" | "arena" | "journal">("chat");
+  readonly showFirstVisitTour = signal<boolean>(this.readInitialTourState());
   readonly selectedPersona = signal<string>("dream");
   readonly temperature = signal<number>(0.35);
   readonly maxTokens = signal<number>(360);
@@ -465,6 +632,38 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.streamController?.abort();
+  }
+
+  private readInitialTourState(): boolean {
+    try {
+      return localStorage.getItem(TOUR_DISMISSED_KEY) !== "true";
+    } catch {
+      return true;
+    }
+  }
+
+  dismissTour() {
+    this.showFirstVisitTour.set(false);
+    try {
+      localStorage.setItem(TOUR_DISMISSED_KEY, "true");
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  reopenTour() {
+    this.showFirstVisitTour.set(true);
+    try {
+      localStorage.removeItem(TOUR_DISMISSED_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  handleJournalReflection(event: { stage: HouseOfSakAgentId; prompt: string }) {
+    this.selectedPersona.set(event.stage);
+    this.draftInput.set(event.prompt);
+    this.atelierMode.set("chat");
   }
 
   handleFlowStageSelected(stage: SakCycleStageDetail) {

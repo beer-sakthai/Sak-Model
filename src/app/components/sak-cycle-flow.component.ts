@@ -179,10 +179,10 @@ export const SAK_CYCLE_FLOW_STAGES: SakCycleStageDetail[] = [
       <!-- Main Split: Interactive Orbital Visual Flow (Left) + Stage Detail Inspector (Right) -->
       <div class="grid grid-cols-1 lg:grid-cols-12">
         <!-- Interactive SVG Orbital Flow -->
-        <div class="lg:col-span-6 p-5 sm:p-6 bg-[#08080A] border-b lg:border-b-0 lg:border-r border-[#222228] flex flex-col items-center justify-center gap-4">
+        <div class="lg:col-span-6 p-4 sm:p-6 bg-[#08080A] border-b lg:border-b-0 lg:border-r border-[#222228] flex flex-col items-center justify-center gap-4">
           <svg
             viewBox="0 0 440 428"
-            class="w-full max-w-[430px] h-auto select-none"
+            class="w-full max-w-[330px] sm:max-w-[430px] h-auto select-none"
             role="img"
             aria-label="Interactive 6-stage Sak Cycle flow diagram from Dream through Growth"
           >
@@ -418,7 +418,7 @@ export const SAK_CYCLE_FLOW_STAGES: SakCycleStageDetail[] = [
             <button
               type="button"
               (click)="tryStagePrompt.emit(activeStage())"
-              class="gold-btn px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+              class="gold-btn w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               Load {{ activeStage().label }} in Chat
             </button>

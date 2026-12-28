@@ -166,16 +166,16 @@ const SAKTHAI_MATRIX_BASELINE: SakthaiMatrixRow[] = [
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div class="inline-flex items-center gap-0.5 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg">
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0 max-w-full">
+          <div class="flex items-center gap-0.5 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full">
             @for (tier of tierOptions; track tier.id) {
               <button
                 type="button"
                 (click)="tierFilter.set(tier.id)"
                 [class]="
                   tierFilter() === tier.id
-                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
-                    : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap'
+                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
+                    : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
                 "
               >
                 {{ tier.label }}
@@ -230,6 +230,12 @@ const SAKTHAI_MATRIX_BASELINE: SakthaiMatrixRow[] = [
             <p class="text-xs text-[#8E919B]">97.6% Tool JSON</p>
           </div>
         </div>
+      </div>
+
+      <!-- Mobile Horizontal Scroll Cue -->
+      <div class="sm:hidden px-4 py-2 bg-[#0D0D11] border-b border-[#222228] text-[11px] font-mono text-[#8E919B] flex items-center justify-between">
+        <span>Swipe table to compare all metrics</span>
+        <span class="text-[var(--accent-bright)]">→</span>
       </div>
 
       <!-- Sortable Evaluation Matrix Table -->

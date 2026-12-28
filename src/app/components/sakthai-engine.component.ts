@@ -127,6 +127,117 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
         </div>
       </div>
 
+      <!-- Host RAM Fit & Token Speed Advisor -->
+      <section class="atelier-panel atelier-card-silver rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <p class="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+              Hardware Fit &amp; Throughput Advisor · Local CPU Sizing
+            </p>
+            <h2 class="font-display text-xl sm:text-2xl font-semibold text-[#ECECEF]">
+              Host RAM Fit &amp; <span class="text-[var(--accent-bright)]">Token Speed Estimator</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-[#9EA0AA]">
+              Target profile:
+              <span class="font-mono text-[#ECECEF]">
+                {{ advisorProfile().freeRamGb.toFixed(1) }} GB free / {{ advisorProfile().totalRamGb.toFixed(0) }} GB RAM · {{ advisorProfile().cpuCores }} CPU cores
+              </span>
+              ({{ advisorProfile().label }})
+            </p>
+          </div>
+
+          <div class="flex items-center gap-1 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full shrink-0">
+            @for (preset of hardwarePresets; track preset.id) {
+              <button
+                type="button"
+                (click)="hardwarePreset.set(preset.id)"
+                [class]="
+                  hardwarePreset() === preset.id
+                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
+                    : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                "
+              >
+                {{ preset.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Best Match Banner -->
+        @if (recommendedAdvisorModel(); as best) {
+          <div class="p-4 rounded-xl bg-[#14110B] border border-[#4D3D1A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <p class="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-bright)]">
+                Best Fit for {{ advisorProfile().label }}
+              </p>
+              <p class="text-sm font-semibold text-[#ECECEF]">
+                {{ best.model.name }} ({{ best.model.parameters }} · {{ best.model.quantization }})
+              </p>
+              <p class="text-xs font-mono text-[#B5B7C0] tabular-nums">
+                Est. {{ best.estTokPerSec }} tok/s · {{ best.estFirstTokenMs }} ms TTFT · Uses {{ best.ramPct }}% of available RAM
+              </p>
+            </div>
+            <button
+              type="button"
+              (click)="handleMatrixSelect({ id: best.model.id, repoId: best.model.repoId, name: best.model.name })"
+              [disabled]="busyAction() !== null"
+              class="gold-btn px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            >
+              {{ best.model.active ? 'Open in Chat' : best.model.downloaded ? 'Load Best Fit' : 'Download Best Fit' }}
+            </button>
+          </div>
+        }
+
+        <!-- Per-Model Fit Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          @for (item of advisorModels(); track item.model.id) {
+            <div class="p-3.5 rounded-xl bg-[#0A0A0D] border border-[#222228] space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-[#ECECEF] truncate">{{ item.model.name }}</p>
+                  <p class="text-[11px] font-mono text-[#8E919B]">{{ item.model.parameters }} · {{ item.model.quantization }}</p>
+                </div>
+                <span
+                  [class]="
+                    item.verdict === 'optimal'
+                      ? 'text-[11px] font-mono font-semibold text-[var(--accent-bright)] shrink-0'
+                      : item.verdict === 'tight'
+                        ? 'text-[11px] font-mono font-semibold text-[#D2D4DC] shrink-0'
+                        : 'text-[11px] font-mono font-semibold text-[var(--accent-secondary)] shrink-0'
+                  "
+                >
+                  {{ item.verdictLabel }}
+                </span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#9EA0AA]">
+                  <span>RAM ~{{ item.model.ramRequiredGb }} GB</span>
+                  <span>{{ item.ramPct }}% of free</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-[#1C1C22] overflow-hidden">
+                  <div
+                    [class]="
+                      item.verdict === 'optimal'
+                        ? 'h-full bg-[var(--accent)]'
+                        : item.verdict === 'tight'
+                          ? 'h-full bg-[#C0C2C9]'
+                          : 'h-full bg-[var(--accent-secondary-bar)]'
+                    "
+                    [style.width.%]="item.barPct"
+                  ></div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] font-mono tabular-nums pt-1 border-t border-[#1A1A20]">
+                <span class="text-[var(--accent-bright)]">~{{ item.estTokPerSec }} tok/s</span>
+                <span class="text-[#8E919B]">TTFT ~{{ item.estFirstTokenMs }} ms</span>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
       <!-- Comparative SakThai GGUF Size Matrix -->
       <app-sakthai-size-matrix
         actionLabel="Download / Load"
@@ -316,8 +427,19 @@ export class SakthaiEngineComponent implements OnInit {
   @Output() openTab = new EventEmitter<StudioTab>();
 
   readonly activeFilter = signal<"all" | "downloaded" | "edge" | "flagship">("all");
+  readonly hardwarePreset = signal<"server" | "edge4" | "laptop8" | "workstation16">("server");
   readonly busyAction = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
+
+  readonly hardwarePresets: Array<{
+    id: "server" | "edge4" | "laptop8" | "workstation16";
+    label: string;
+  }> = [
+    { id: "server", label: "This Server" },
+    { id: "edge4", label: "4 GB Edge" },
+    { id: "laptop8", label: "8 GB Laptop" },
+    { id: "workstation16", label: "16 GB Pro" },
+  ];
 
   readonly filters: Array<{ id: "all" | "downloaded" | "edge" | "flagship"; label: string }> = [
     { id: "all", label: "All SakThai Models" },
@@ -332,6 +454,81 @@ export class SakthaiEngineComponent implements OnInit {
   readonly totalLocalBytes = computed(() =>
     this.models().reduce((sum, m) => sum + (m.downloaded ? m.localSizeBytes : 0), 0)
   );
+
+  readonly advisorProfile = computed(() => {
+    const sys = this.status()?.system;
+    switch (this.hardwarePreset()) {
+      case "edge4":
+        return { label: "4 GB Edge SBC", totalRamGb: 4, freeRamGb: 2.2, cpuCores: 4 };
+      case "laptop8":
+        return { label: "8 GB Thin Laptop", totalRamGb: 8, freeRamGb: 4.5, cpuCores: 6 };
+      case "workstation16":
+        return { label: "16 GB Workstation", totalRamGb: 16, freeRamGb: 10.5, cpuCores: 10 };
+      default:
+        return {
+          label: "Detected Server Host",
+          totalRamGb: sys?.totalMemGb ?? 8,
+          freeRamGb: sys?.freeMemGb ?? 4.2,
+          cpuCores: sys?.cpuCores ?? 4,
+        };
+    }
+  });
+
+  readonly advisorModels = computed(() => {
+    const profile = this.advisorProfile();
+    const coreFactor = Math.max(0.55, Math.min(2.1, profile.cpuCores / 4));
+
+    return this.models().map((model) => {
+      const freeRam = Math.max(0.5, profile.freeRamGb);
+      const ramRatio = model.ramRequiredGb / freeRam;
+      const ramPct = Math.round(ramRatio * 100);
+      const barPct = Math.min(100, Math.max(10, ramPct));
+
+      const baseSpeed =
+        model.parameters === "0.5B"
+          ? model.quantization === "Q8_0"
+            ? 36.2
+            : 46.8
+          : model.parameters === "1.5B"
+            ? 25.6
+            : 15.8;
+
+      const estTokPerSec = Number((baseSpeed * coreFactor).toFixed(1));
+      const estFirstTokenMs = Math.round(
+        (model.parameters === "0.5B" ? 145 : model.parameters === "1.5B" ? 235 : 375) / coreFactor
+      );
+
+      let verdict: "optimal" | "tight" | "exceeds" = "optimal";
+      let verdictLabel = "Optimal Fit";
+      if (ramRatio > 0.92) {
+        verdict = "exceeds";
+        verdictLabel = "Exceeds Free RAM";
+      } else if (ramRatio > 0.65) {
+        verdict = "tight";
+        verdictLabel = "Tight Fit";
+      }
+
+      return {
+        model,
+        ramPct,
+        barPct,
+        estTokPerSec,
+        estFirstTokenMs,
+        verdict,
+        verdictLabel,
+      };
+    });
+  });
+
+  readonly recommendedAdvisorModel = computed(() => {
+    const list = this.advisorModels();
+    const optimal = list.filter((x) => x.verdict === "optimal");
+    if (optimal.length > 0) {
+      // Pick highest-parameter optimal model for best accuracy within safe RAM headroom
+      return [...optimal].sort((a, b) => parseFloat(b.model.parameters) - parseFloat(a.model.parameters))[0];
+    }
+    return list[0] ?? null;
+  });
 
   readonly filteredModels = computed(() => {
     const list = this.models();

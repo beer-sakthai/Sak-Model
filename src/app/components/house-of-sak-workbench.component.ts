@@ -944,21 +944,152 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
           </section>
         }
 
-        <!-- Local Saved Run History -->
+        <!-- Automated Pass-Fail Regression Diff Panel & Local Saved Run History -->
         @if (history().length > 0) {
-          <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-[#ECECEF]">
-                Saved Benchmark Snapshots ({{ history().length }})
-              </h2>
-              <button
-                type="button"
-                (click)="clearHistory()"
-                class="text-xs text-[#7D808A] hover:text-[#D68E5C] cursor-pointer"
-              >
-                Clear History
-              </button>
+          <section class="atelier-panel rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222228] pb-4">
+              <div>
+                <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-[var(--accent-secondary)]">
+                  Automated Regression Guard · Local Snapshot History
+                </p>
+                <h2 class="text-base font-semibold text-[#ECECEF] mt-0.5">
+                  Saved Benchmark Snapshots ({{ history().length }}) &amp; Pass-Fail Diff
+                </h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  (click)="exportHistoryJson()"
+                  class="px-3 py-1.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg cursor-pointer"
+                >
+                  Export JSON
+                </button>
+                <label class="px-3 py-1.5 text-xs font-medium text-[#C0C2C9] bg-[#101014] border border-[#26262C] hover:border-[var(--accent-secondary)] rounded-lg cursor-pointer">
+                  Import JSON
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    (change)="importHistoryJson($event)"
+                    class="sr-only"
+                  />
+                </label>
+                <button
+                  type="button"
+                  (click)="clearHistory()"
+                  class="text-xs text-[#7D808A] hover:text-[#D68E5C] cursor-pointer px-2"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
+
+            <!-- Automated Pass-Fail Regression Diff between 2 Saved Runs -->
+            @if (history().length >= 2) {
+              <div class="p-4 sm:p-5 rounded-xl bg-[#09090B] border border-[#24242C] space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div class="md:col-span-4 space-y-1">
+                    <label class="block text-[11px] font-mono uppercase text-[#8E919B]">Baseline Run (Older)</label>
+                    <select
+                      [ngModel]="effectiveBaselineRunId()"
+                      (ngModelChange)="diffBaselineId.set($event)"
+                      name="diffBaselineSelect"
+                      class="w-full px-3 py-2 text-xs font-mono bg-[#141418] border border-[#2C2C34] rounded-lg text-[#ECECEF]"
+                    >
+                      @for (run of history(); track run.evaluatedAt; let idx = $index) {
+                        <option [value]="run.evaluatedAt">
+                          #{{ history().length - idx }} · {{ shortModel(run.sakthaiModel) }} ({{ run.summary.sakthaiAvgAccuracy }}%)
+                        </option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="md:col-span-4 space-y-1">
+                    <label class="block text-[11px] font-mono uppercase text-[var(--accent-bright)]">Candidate Run (Newer)</label>
+                    <select
+                      [ngModel]="effectiveCandidateRunId()"
+                      (ngModelChange)="diffCandidateId.set($event)"
+                      name="diffCandidateSelect"
+                      class="w-full px-3 py-2 text-xs font-mono bg-[#141418] border border-[#2C2C34] rounded-lg text-[#ECECEF]"
+                    >
+                      @for (run of history(); track run.evaluatedAt; let idx = $index) {
+                        <option [value]="run.evaluatedAt">
+                          #{{ history().length - idx }} · {{ shortModel(run.sakthaiModel) }} ({{ run.summary.sakthaiAvgAccuracy }}%)
+                        </option>
+                      }
+                    </select>
+                  </div>
+
+                  @if (regressionDiff(); as diff) {
+                    <div class="md:col-span-4 flex flex-col justify-center p-2.5 rounded-lg border"
+                      [class]="
+                        diff.regressedStages > 0
+                          ? 'bg-[#1B120C] border-[var(--accent-secondary)]'
+                          : diff.improvedStages > 0 || diff.accuracyDelta > 0
+                            ? 'bg-[#1A160B] border-[var(--accent)]'
+                            : 'bg-[#121216] border-[#2C2C34]'
+                      "
+                    >
+                      <p class="text-[11px] font-mono font-semibold"
+                        [class]="
+                          diff.regressedStages > 0
+                            ? 'text-[var(--accent-secondary)]'
+                            : diff.improvedStages > 0 || diff.accuracyDelta > 0
+                              ? 'text-[var(--accent-bright)]'
+                              : 'text-[#D2D4DC]'
+                        "
+                      >
+                        {{ diff.verdict }}
+                      </p>
+                      <p class="text-[11px] font-mono text-[#B5B7C0] tabular-nums mt-0.5">
+                        Acc {{ deltaLabel(diff.accuracyDelta) }} pts · P50 {{ diff.latencyDeltaMs > 0 ? '+' : '' }}{{ diff.latencyDeltaMs }} ms · Pass {{ deltaLabel(diff.passRateDelta) }}%
+                      </p>
+                    </div>
+                  }
+                </div>
+
+                @if (regressionDiff(); as diff) {
+                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    @for (st of diff.stages; track st.agent) {
+                      <div
+                        [class]="
+                          st.status === 'regressed'
+                            ? 'p-3 rounded-lg bg-[#1B120C] border border-[var(--accent-secondary)] space-y-1'
+                            : st.status === 'improved'
+                              ? 'p-3 rounded-lg bg-[#1A160B] border border-[var(--accent)] space-y-1'
+                              : 'p-3 rounded-lg bg-[#111115] border border-[#222228] space-y-1'
+                        "
+                      >
+                        <div class="flex items-center justify-between text-[11px] font-mono">
+                          <span class="capitalize text-[#ECECEF] font-semibold">{{ st.agent }}</span>
+                          <span
+                            [class]="
+                              st.status === 'regressed'
+                                ? 'text-[var(--accent-secondary)] font-semibold'
+                                : st.status === 'improved'
+                                  ? 'text-[var(--accent-bright)] font-semibold'
+                                  : 'text-[#8E919B]'
+                            "
+                          >
+                            {{ st.transition }}
+                          </span>
+                        </div>
+                        <p class="text-xs font-mono tabular-nums text-[#ECECEF]">
+                          {{ deltaLabel(st.accDelta) }} pts
+                        </p>
+                        <p class="text-[10px] font-mono tabular-nums text-[#8E919B]">
+                          {{ st.latencyDeltaMs > 0 ? '+' : '' }}{{ st.latencyDeltaMs }} ms P50
+                        </p>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="text-xs text-[#8E919B]">
+                Run the benchmark once more (or import a saved JSON snapshot) to unlock automated Pass-Fail regression diffing between two runs.
+              </p>
+            }
+
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               @for (run of history(); track run.evaluatedAt) {
                 <button
@@ -1020,9 +1151,92 @@ export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
   readonly error = signal<string | null>(null);
   readonly result = signal<HouseOfSakBenchmarkResult | null>(null);
   readonly history = signal<HouseOfSakBenchmarkResult[]>(this.loadHistory());
+  readonly diffBaselineId = signal<string | null>(null);
+  readonly diffCandidateId = signal<string | null>(null);
   readonly executeLiveSakthai = signal(false);
   readonly sparklineScope = signal<"all" | HouseOfSakAgentId>("all");
   readonly showSparklineBaseline = signal(true);
+
+  readonly effectiveCandidateRunId = computed(() => {
+    const runs = this.history();
+    const chosen = this.diffCandidateId();
+    if (chosen && runs.some((r) => r.evaluatedAt === chosen)) return chosen;
+    return runs[0]?.evaluatedAt ?? "";
+  });
+
+  readonly effectiveBaselineRunId = computed(() => {
+    const runs = this.history();
+    const chosen = this.diffBaselineId();
+    if (chosen && runs.some((r) => r.evaluatedAt === chosen)) return chosen;
+    return runs[1]?.evaluatedAt ?? runs[0]?.evaluatedAt ?? "";
+  });
+
+  readonly regressionDiff = computed(() => {
+    const runs = this.history();
+    if (runs.length < 2) return null;
+    const base = runs.find((r) => r.evaluatedAt === this.effectiveBaselineRunId()) ?? runs[1];
+    const cand = runs.find((r) => r.evaluatedAt === this.effectiveCandidateRunId()) ?? runs[0];
+    if (!base || !cand) return null;
+
+    const accuracyDelta = Number((cand.summary.sakthaiAvgAccuracy - base.summary.sakthaiAvgAccuracy).toFixed(1));
+    const latencyDeltaMs = Math.round(cand.summary.sakthaiP50Ms - base.summary.sakthaiP50Ms);
+    const passRateDelta = Number((cand.summary.sakthaiPassRate - base.summary.sakthaiPassRate).toFixed(1));
+
+    const stages = AGENT_META.map((ag) => {
+      const bRow = base.byAgent.find((a) => a.agent === ag.id);
+      const cRow = cand.byAgent.find((a) => a.agent === ag.id);
+      const bAcc = bRow?.sakthaiAvgAccuracy ?? 0;
+      const cAcc = cRow?.sakthaiAvgAccuracy ?? 0;
+      const bPass = (bRow?.sakthaiPassRate ?? 0) >= 50;
+      const cPass = (cRow?.sakthaiPassRate ?? 0) >= 50;
+      const accDelta = Number((cAcc - bAcc).toFixed(1));
+      const latencyDelta = Math.round((cRow?.sakthaiP50LatencyMs ?? 0) - (bRow?.sakthaiP50LatencyMs ?? 0));
+
+      let status: "regressed" | "improved" | "steady" = "steady";
+      let transition = cPass ? "PASS" : "FAIL";
+      if (bPass && !cPass) {
+        status = "regressed";
+        transition = "PASS→FAIL";
+      } else if (!bPass && cPass) {
+        status = "improved";
+        transition = "FAIL→PASS";
+      } else if (accDelta <= -3) {
+        status = "regressed";
+        transition = "DROP";
+      } else if (accDelta >= 3) {
+        status = "improved";
+        transition = "GAIN";
+      }
+
+      return {
+        agent: ag.id,
+        accDelta,
+        latencyDeltaMs: latencyDelta,
+        status,
+        transition,
+      };
+    });
+
+    const regressedStages = stages.filter((s) => s.status === "regressed").length;
+    const improvedStages = stages.filter((s) => s.status === "improved").length;
+
+    const verdict =
+      regressedStages > 0
+        ? `REGRESSION ALERT · ${regressedStages} stage(s) degraded`
+        : improvedStages > 0 || accuracyDelta > 0
+          ? `IMPROVED · ${improvedStages} stage(s) gained`
+          : "NO REGRESSIONS DETECTED";
+
+    return {
+      accuracyDelta,
+      latencyDeltaMs,
+      passRateDelta,
+      regressedStages,
+      improvedStages,
+      verdict,
+      stages,
+    };
+  });
 
   readonly activeLocalModel = this.api.activeSakthaiModel;
 
@@ -1309,7 +1523,55 @@ export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
 
   clearHistory() {
     this.history.set([]);
+    this.diffBaselineId.set(null);
+    this.diffCandidateId.set(null);
     this.saveHistory([]);
+  }
+
+  exportHistoryJson() {
+    const payload = {
+      schema: "sakthai-benchmark-snapshots-v1",
+      exportedAt: new Date().toISOString(),
+      runs: this.history(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sakthai-benchmark-snapshots-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async importHistoryJson(event: Event) {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { runs?: unknown[] } | unknown[];
+      const rawRuns = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.runs) ? parsed.runs : [];
+      const valid = rawRuns.filter(
+        (r): r is HouseOfSakBenchmarkResult =>
+          Boolean(r) &&
+          typeof r === "object" &&
+          typeof (r as HouseOfSakBenchmarkResult).evaluatedAt === "string" &&
+          Boolean((r as HouseOfSakBenchmarkResult).summary) &&
+          Array.isArray((r as HouseOfSakBenchmarkResult).byAgent)
+      );
+      if (valid.length > 0) {
+        const existing = new Set(this.history().map((h) => h.evaluatedAt));
+        const merged = [...valid.filter((v) => !existing.has(v.evaluatedAt)), ...this.history()].slice(0, 20);
+        this.history.set(merged);
+        this.saveHistory(merged);
+        this.audio.playBenchmarkComplete(true);
+      }
+    } catch {
+      this.error.set("Could not parse benchmark snapshot JSON file.");
+      this.audio.playError();
+    } finally {
+      if (input) input.value = "";
+    }
   }
 
   exportBenchmarkCsv() {
