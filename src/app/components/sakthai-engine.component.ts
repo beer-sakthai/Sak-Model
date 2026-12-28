@@ -1,61 +1,80 @@
 import { CommonModule } from "@angular/common";
 import { Component, EventEmitter, OnInit, Output, computed, inject, signal } from "@angular/core";
 import { StudioApiService } from "../services/studio-api.service";
+import { MetallicAudioService } from "../services/metallic-audio.service";
 import { formatBytes } from "../utils/formatters";
+import { SakthaiSizeMatrixComponent } from "./sakthai-size-matrix.component";
 import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
 @Component({
   selector: "app-sakthai-engine",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SakthaiSizeMatrixComponent],
   template: `
     <section class="space-y-8">
-      <!-- Header & Hardware Summary -->
-      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[#26262C]">
-        <div class="space-y-2 max-w-2xl">
-          <p class="text-xs font-medium tracking-wide text-[var(--accent)]">
-            Local GGUF Runtime · Official Nanthasit/sakthai-* Allowlist · Zero External Keys
-          </p>
-          <h1 class="font-display text-3xl sm:text-4xl font-semibold text-[#ECECEF] text-balance">
-            SakThai Model Engine
-          </h1>
-          <p class="text-sm sm:text-base text-[#A0A3AE] leading-relaxed">
-            Download verified SakThai GGUF weights directly from Hugging Face and execute every chat,
-            benchmark, and analysis tool locally on this server with no external API keys.
-          </p>
-        </div>
+      <!-- Architectural Model Engine Banner -->
+      <div class="atelier-panel rounded-2xl overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div class="space-y-2.5">
+              <p class="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+                Local GGUF Runtime · Official Nanthasit/sakthai-* Allowlist · Zero Keys
+              </p>
+              <h1 class="font-display text-3xl sm:text-4xl font-semibold text-[#ECECEF] text-balance">
+                SakThai <span class="text-[var(--accent-bright)]">Model Engine</span>
+              </h1>
+              <p class="text-sm sm:text-[15px] text-[#B5B7C0] leading-relaxed max-w-2xl">
+                Download verified SakThai GGUF weights directly from Hugging Face and execute every chat,
+                benchmark, and analysis tool locally on this server with zero external API keys.
+              </p>
+            </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0">
-          @if (status()?.activeModelId) {
-            <button
-              type="button"
-              (click)="openTab.emit('chat')"
-              class="px-4 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Open SakThai Chat
-            </button>
-            <button
-              type="button"
-              (click)="handleUnload()"
-              [disabled]="busyAction() !== null"
-              class="px-4 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-            >
-              Unload Active Model
-            </button>
-          }
-          <button
-            type="button"
-            (click)="api.refreshRuntimeStatus()"
-            [disabled]="api.runtimeLoading()"
-            class="px-4 py-2.5 text-xs font-medium text-[#B5B7C0] bg-[#101014] border border-[#26262C] hover:text-[#ECECEF] hover:border-[#3A3A44] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
-          >
-            {{ api.runtimeLoading() ? 'Syncing...' : 'Refresh Engine' }}
-          </button>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+              @if (status()?.activeModelId) {
+                <button
+                  type="button"
+                  (click)="openTab.emit('chat')"
+                  class="gold-btn px-4 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap"
+                >
+                  Open SakThai Chat
+                </button>
+                <button
+                  type="button"
+                  (click)="handleUnload()"
+                  [disabled]="busyAction() !== null"
+                  class="px-4 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent-secondary)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  Unload Active Model
+                </button>
+              }
+              <button
+                type="button"
+                (click)="api.refreshRuntimeStatus()"
+                [disabled]="api.runtimeLoading()"
+                class="px-4 py-2.5 text-xs font-medium text-[#C0C2C9] bg-[#0D0D10] border border-[#26262C] hover:text-[#ECECEF] hover:border-[var(--accent)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              >
+                {{ api.runtimeLoading() ? 'Syncing...' : 'Refresh Engine' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 relative min-h-[190px] sm:min-h-[220px] border-t lg:border-t-0 lg:border-l border-[#26262C] bg-[#070708]">
+            <img
+              src="/src/assets/images/sakthai_architecture_visual_1798460946397.jpg"
+              alt="SakThai local llama.cpp engine architecture visual in gold, silver, and copper"
+              class="w-full h-full object-cover opacity-85"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#070708]/90 via-[#070708]/25 to-transparent"></div>
+            <div class="absolute bottom-4 left-5 right-5 flex items-end justify-between text-xs font-mono">
+              <span class="text-[var(--accent-bright)]">node-llama-cpp · Local CPU</span>
+              <span class="text-[#C0C2C9]">Atomic .part → .gguf</span>
+            </div>
+          </div>
         </div>
       </div>
 
       @if (actionError() || api.runtimeError()) {
-        <div class="p-4 rounded-lg bg-[#1A130D] border border-[var(--accent-secondary)] text-sm text-[#ECECEF] flex items-center justify-between gap-4">
+        <div class="p-4 rounded-xl bg-[#1A130D] border border-[var(--accent-secondary)] text-sm text-[#ECECEF] flex items-center justify-between gap-4">
           <span>{{ actionError() || api.runtimeError() }}</span>
           <button
             type="button"
@@ -67,9 +86,9 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
         </div>
       }
 
-      <!-- 4-Column Runtime Telemetry Strip -->
+      <!-- 4-Column Tri-Metal Runtime Telemetry Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="p-5 rounded-xl bg-[#0F0F12] border border-[#26262C] space-y-1.5">
+        <div class="atelier-panel atelier-card-gold p-5 rounded-xl space-y-1.5">
           <p class="text-xs text-[#8E919B]">Active SakThai Runtime</p>
           <p class="text-base font-semibold text-[var(--accent-bright)] truncate">
             {{ status()?.activeModelName || 'None loaded' }}
@@ -79,7 +98,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="p-5 rounded-xl bg-[#0F0F12] border border-[#26262C] space-y-1.5">
+        <div class="atelier-panel atelier-card-silver p-5 rounded-xl space-y-1.5">
           <p class="text-xs text-[#8E919B]">Downloaded Weights</p>
           <p class="text-2xl font-mono font-semibold text-[#ECECEF] tabular-nums">
             {{ downloadedCount() }} / {{ models().length }}
@@ -89,7 +108,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="p-5 rounded-xl bg-[#0F0F12] border border-[#26262C] space-y-1.5">
+        <div class="atelier-panel atelier-card-silver p-5 rounded-xl space-y-1.5">
           <p class="text-xs text-[#8E919B]">Server Memory</p>
           <p class="text-2xl font-mono font-semibold text-[#ECECEF] tabular-nums">
             {{ status()?.system?.freeMemGb ?? '—' }} GB
@@ -99,7 +118,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="p-5 rounded-xl bg-[#0F0F12] border border-[#26262C] space-y-1.5">
+        <div class="atelier-panel atelier-card-copper p-5 rounded-xl space-y-1.5">
           <p class="text-xs text-[#8E919B]">Execution Policy</p>
           <p class="text-base font-semibold text-[#ECECEF]">SakThai-Only Local</p>
           <p class="text-xs font-mono text-[var(--accent-secondary)]">
@@ -107,6 +126,12 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
       </div>
+
+      <!-- Comparative SakThai GGUF Size Matrix -->
+      <app-sakthai-size-matrix
+        actionLabel="Download / Load"
+        (selectModel)="handleMatrixSelect($event)"
+      ></app-sakthai-size-matrix>
 
       <!-- Filter Bar -->
       <div class="flex flex-wrap items-center justify-between gap-4">
@@ -136,15 +161,17 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           <article
             [class]="
               model.active
-                ? 'p-6 rounded-xl bg-[#121216] border border-[var(--accent)] flex flex-col justify-between gap-5 transition-colors'
-                : 'p-6 rounded-xl bg-[#0F0F12] border border-[#26262C] hover:border-[#3A3A44] flex flex-col justify-between gap-5 transition-colors'
+                ? 'atelier-panel atelier-card-gold p-6 rounded-2xl border-[var(--accent)] flex flex-col justify-between gap-5 transition-colors'
+                : model.recommended
+                  ? 'atelier-panel atelier-card-copper p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
+                  : 'atelier-panel atelier-card-silver p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
             "
           >
             <div class="space-y-3">
               <!-- Quiet Unboxed Metadata Line -->
               <div class="flex items-center justify-between gap-3 text-xs">
                 <div class="flex items-center gap-2 text-[#8E919B] font-mono tabular-nums min-w-0">
-                  <span class="text-[var(--accent)] font-semibold">{{ model.parameters }}</span>
+                  <span class="text-[var(--accent-bright)] font-semibold">{{ model.parameters }}</span>
                   <span aria-hidden="true">·</span>
                   <span>{{ model.quantization }}</span>
                   <span aria-hidden="true">·</span>
@@ -195,7 +222,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                     }
                   </span>
                 </div>
-                <div class="h-2 w-full rounded-full bg-[#1C1C22] overflow-hidden">
+                <div class="h-1.5 w-full rounded-full bg-[#1C1C22] overflow-hidden">
                   <div
                     class="h-full bg-[var(--accent)] transition-all duration-300"
                     [style.width.%]="model.download.percent"
@@ -224,7 +251,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                     type="button"
                     (click)="handleDownload(model)"
                     [disabled]="busyAction() !== null"
-                    class="px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    class="gold-btn px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     Download SakThai ({{ formatBytes(model.sizeBytes) }})
                   </button>
@@ -233,7 +260,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                     type="button"
                     (click)="handleLoad(model)"
                     [disabled]="busyAction() !== null || status()?.loadingModelId === model.id"
-                    class="px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    class="gold-btn px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
                   >
                     {{
                       status()?.loadingModelId === model.id || busyAction() === 'load:' + model.id
@@ -253,7 +280,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                   <button
                     type="button"
                     (click)="openTab.emit('chat')"
-                    class="px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] hover:bg-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    class="gold-btn px-4 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap"
                   >
                     Chat with Model
                   </button>
@@ -285,6 +312,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 })
 export class SakthaiEngineComponent implements OnInit {
   readonly api = inject(StudioApiService);
+  private readonly audio = inject(MetallicAudioService);
   @Output() openTab = new EventEmitter<StudioTab>();
 
   readonly activeFilter = signal<"all" | "downloaded" | "edge" | "flagship">("all");
@@ -325,6 +353,22 @@ export class SakthaiEngineComponent implements OnInit {
     void this.api.refreshRuntimeStatus();
   }
 
+  async handleMatrixSelect(selection: { id: string; repoId: string; name: string }) {
+    const model = this.models().find((m) => m.id === selection.id);
+    if (!model) return;
+    if (model.active) {
+      this.openTab.emit("chat");
+      return;
+    }
+    if (model.downloaded) {
+      await this.handleLoad(model);
+      return;
+    }
+    if (model.download?.status !== "downloading") {
+      await this.handleDownload(model);
+    }
+  }
+
   async handleDownload(model: SakthaiModelRuntimeEntry) {
     this.actionError.set(null);
     this.busyAction.set(`download:${model.id}`);
@@ -351,7 +395,9 @@ export class SakthaiEngineComponent implements OnInit {
     this.busyAction.set(`load:${model.id}`);
     try {
       await this.api.loadSakthaiModel(model.id);
+      this.audio.playBenchmarkComplete(true);
     } catch (err) {
+      this.audio.playError();
       this.actionError.set(err instanceof Error ? err.message : "Failed to load SakThai model.");
     } finally {
       this.busyAction.set(null);

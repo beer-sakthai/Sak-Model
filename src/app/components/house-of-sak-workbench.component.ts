@@ -11,8 +11,10 @@ import {
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
+import { MetallicAudioService } from "../services/metallic-audio.service";
 import { ModelBenchmarkComponent } from "./model-benchmark.component";
 import { BenchmarkTerminalComponent } from "./benchmark-terminal.component";
+import { SakthaiSizeMatrixComponent } from "./sakthai-size-matrix.component";
 import {
   LatencySparklineComponent,
   type LatencySparklinePoint,
@@ -154,20 +156,21 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
     ModelBenchmarkComponent,
     LatencySparklineComponent,
     BenchmarkTerminalComponent,
+    SakthaiSizeMatrixComponent,
   ],
   template: `
     <div class="space-y-8">
       <!-- Top Workbench Header & Suite Mode Switcher -->
-      <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-5">
+      <section class="atelier-panel atelier-card-gold rounded-2xl p-6 sm:p-7 space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <p class="text-xs text-[#C87D4B]">
-              House of Sak · 6-Agent Latency &amp; Calibrated Accuracy Comparative Workbench
+            <p class="text-[11px] font-mono uppercase tracking-[0.18em] text-[var(--accent-secondary)]">
+              House of Sak · 6-Agent Latency &amp; Calibrated Accuracy Workbench
             </p>
-            <h1 class="text-2xl sm:text-3xl font-semibold text-[var(--accent-bright)] mt-1">
-              Agent Latency &amp; Accuracy Benchmark
+            <h1 class="font-display text-2xl sm:text-3xl font-semibold text-[#ECECEF] mt-1.5">
+              Agent Latency &amp; <span class="text-[var(--accent-bright)]">Accuracy Benchmark</span>
             </h1>
-            <p class="text-sm text-[#B5B7C0] mt-1 max-w-3xl">
+            <p class="text-sm text-[#B5B7C0] mt-1.5 max-w-3xl leading-relaxed">
               Test routing precision, tool-call validity, bilingual empathy fidelity, and P50/P95 latency across Dream, Hope, Care, Joy, Trust, and Growth agents — SakThai weights vs. standard open-weight baselines.
             </p>
           </div>
@@ -513,6 +516,13 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
             </div>
           </section>
         }
+
+        <!-- Comparative SakThai GGUF Size Matrix (Speed vs Accuracy) -->
+        <app-sakthai-size-matrix
+          [liveResult]="result()"
+          actionLabel="Use in Benchmark"
+          (selectModel)="handleMatrixModelSelect($event)"
+        ></app-sakthai-size-matrix>
 
         <!-- Benchmark Results Dashboard -->
         @if (result(); as res) {
@@ -977,6 +987,7 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
 })
 export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
   private readonly api = inject(StudioApiService);
+  private readonly audio = inject(MetallicAudioService);
   private benchController: AbortController | null = null;
 
   @Input() hubModels: HfRepo[] = [];
@@ -1066,11 +1077,22 @@ export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
     }));
   });
 
+  private readonly customCandidateOption = signal<string | null>(null);
+
   readonly sakthaiModelOptions = computed(() => {
     const fromHub = this.hubModelsSignal().map((m) => m.id);
-    const list = fromHub.length > 0 ? fromHub : [this.sakthaiModel];
+    const custom = this.customCandidateOption();
+    const list = [
+      ...(custom ? [custom] : []),
+      ...(fromHub.length > 0 ? fromHub : [this.sakthaiModel]),
+    ];
     return Array.from(new Set(list));
   });
+
+  handleMatrixModelSelect(model: { id: string; repoId: string; name: string }) {
+    this.customCandidateOption.set(model.repoId);
+    this.sakthaiModel = model.repoId;
+  }
 
   readonly activeCases = computed(() => {
     const allowed = new Set(this.selectedAgents());
@@ -1257,11 +1279,13 @@ export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
       const updated = [data, ...this.history()].slice(0, 20);
       this.history.set(updated);
       this.saveHistory(updated);
+      this.audio.playBenchmarkComplete(data.summary.sakthaiPassRate >= 50);
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg =
           err instanceof Error ? err.message : "Failed to run House of Sak agent benchmark.";
         this.error.set(msg);
+        this.audio.playError();
         this.terminalLogs.update((prev) => [
           ...prev,
           {

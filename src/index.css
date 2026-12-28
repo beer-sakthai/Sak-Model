@@ -6,8 +6,8 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-:root,
-[data-accent="gold"] {
+/* Single Unified SakThai Theme: Gold, Copper, Silver & Dark Black */
+:root {
   --accent: #d4af37;
   --accent-bright: #e5c158;
   --accent-hover: #f0d37a;
@@ -15,26 +15,9 @@
   --accent-tint: #1a160b;
   --accent-secondary: #d68e5c;
   --accent-secondary-bar: #b87333;
-}
-
-[data-accent="silver"] {
-  --accent: #c8cad2;
-  --accent-bright: #f2f3f7;
-  --accent-hover: #ffffff;
-  --accent-deep: #6e717c;
-  --accent-tint: #18191e;
-  --accent-secondary: #d4af37;
-  --accent-secondary-bar: #8f7321;
-}
-
-[data-accent="copper"] {
-  --accent: #ce824b;
-  --accent-bright: #e6a16e;
-  --accent-hover: #f2b485;
-  --accent-deep: #7a4622;
-  --accent-tint: #1d130c;
-  --accent-secondary: #d4af37;
-  --accent-secondary-bar: #9fa2ad;
+  --silver: #c0c2c9;
+  --silver-bright: #ececef;
+  --obsidian: #070708;
 }
 
 @layer base {
@@ -44,6 +27,14 @@
     color: #ececef;
     scroll-behavior: smooth;
     color-scheme: dark;
+  }
+
+  body {
+    background-color: #070708;
+    background-image:
+      radial-gradient(ellipse 75% 42% at 50% -8%, rgba(212, 175, 55, 0.085), transparent 62%),
+      radial-gradient(ellipse 45% 32% at 88% 6%, rgba(184, 115, 51, 0.06), transparent 60%);
+    background-attachment: fixed;
   }
 
   ::selection {
@@ -58,10 +49,80 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+
+  /* Refined Obsidian & Brushed Metal Scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2c2c33 #09090b;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: #09090b;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: #2c2c33;
+    border-radius: 9999px;
+    border: 1px solid #09090b;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #b87333;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Signature Tri-Metal Hairline & Atelier Surfaces */
+.metallic-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(212, 175, 55, 0.42) 22%,
+    rgba(192, 194, 201, 0.34) 50%,
+    rgba(184, 115, 51, 0.42) 78%,
+    transparent 100%
+  );
+}
+
+.atelier-panel {
+  background: linear-gradient(180deg, #121216 0%, #0c0c0f 100%);
+  border: 1px solid #26262c;
+  box-shadow:
+    inset 0 1px 0 rgba(236, 236, 239, 0.05),
+    0 18px 40px -28px rgba(0, 0, 0, 0.92);
+}
+
+.atelier-card-gold {
+  border-top: 2px solid #d4af37;
+}
+
+.atelier-card-silver {
+  border-top: 2px solid #c0c2c9;
+}
+
+.atelier-card-copper {
+  border-top: 2px solid #b87333;
+}
+
+.gold-btn {
+  background: linear-gradient(180deg, #e5c158 0%, #d4af37 100%);
+  color: #070708;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 8px 22px -12px rgba(212, 175, 55, 0.55);
+}
+
+.gold-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f0d37a 0%, #e5c158 100%);
 }
 
 /* Strictly Gold, Silver, Copper & Dark Black Markdown Prose */

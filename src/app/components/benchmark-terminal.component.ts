@@ -44,11 +44,17 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl overflow-hidden">
+    <section class="atelier-panel rounded-2xl overflow-hidden">
+      <div class="metallic-hairline"></div>
       <!-- Terminal Header Bar -->
-      <div class="px-5 py-3.5 bg-[#141418] border-b border-[#26262C] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="px-5 py-3.5 bg-[#121216] border-b border-[#26262C] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3 text-xs">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span class="w-2 h-2 rounded-full bg-[#D4AF37]"></span>
+              <span class="w-2 h-2 rounded-full bg-[#C0C2C9]"></span>
+              <span class="w-2 h-2 rounded-full bg-[#B87333]"></span>
+            </span>
             @if (streaming) {
               <span
                 class="w-2 h-2 rounded-full bg-[var(--accent-bright)] animate-pulse shrink-0"

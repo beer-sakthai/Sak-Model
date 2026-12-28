@@ -14,14 +14,14 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
   template: `
     <div class="space-y-8">
       <!-- SakThai Editorial Hero Banner -->
-      <section class="relative rounded-2xl overflow-hidden border border-[#26262C] bg-[#0F0F12]">
+      <section class="relative atelier-panel rounded-2xl overflow-hidden">
         <div class="grid grid-cols-1 lg:grid-cols-12">
           <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
             <div class="space-y-4">
-              <p class="text-xs font-medium tracking-[0.18em] uppercase text-[var(--accent-secondary)]">
+              <p class="text-[11px] font-mono tracking-[0.18em] uppercase text-[var(--accent-secondary)]">
                 1 Human · 7 AI Tools · Live Hugging Face Workbench
               </p>
-              <h1 class="text-3xl sm:text-4xl font-semibold text-[var(--accent-bright)] tracking-tight leading-tight">
+              <h1 class="font-display text-3xl sm:text-4xl font-semibold text-[var(--accent-bright)] tracking-tight leading-tight">
                 {{ hubData?.profile?.fullname || 'Nanthasit Burankum' }}
               </h1>
               <p class="text-sm sm:text-base text-[#B5B7C0] leading-relaxed max-w-2xl">
@@ -36,7 +36,7 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
               <button
                 type="button"
                 (click)="openTab.emit('agentbench')"
-                class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer"
+                class="gold-btn inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer"
               >
                 <span>House of Sak Agent Bench</span>
               </button>
@@ -139,31 +139,31 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
 
       <!-- KPI Strip -->
       <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+        <div class="atelier-panel atelier-card-gold rounded-xl p-5">
           <p class="text-xs text-[#8E919B]">Models</p>
           <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums mt-1">
             {{ hubData?.stats?.models ?? 0 }}
           </p>
         </div>
-        <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+        <div class="atelier-panel atelier-card-silver rounded-xl p-5">
           <p class="text-xs text-[#8E919B]">Datasets</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ hubData?.stats?.datasets ?? 0 }}
           </p>
         </div>
-        <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+        <div class="atelier-panel atelier-card-silver rounded-xl p-5">
           <p class="text-xs text-[#8E919B]">Spaces</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ hubData?.stats?.spaces ?? 0 }}
           </p>
         </div>
-        <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+        <div class="atelier-panel atelier-card-gold rounded-xl p-5">
           <p class="text-xs text-[#8E919B]">Total Downloads</p>
           <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums mt-1">
             {{ fmtNum(hubData?.stats?.totalDownloads ?? 0) }}
           </p>
         </div>
-        <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5 col-span-2 md:col-span-1">
+        <div class="atelier-panel atelier-card-copper rounded-xl p-5 col-span-2 md:col-span-1">
           <p class="text-xs text-[#8E919B]">Total Likes</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ fmtNum(hubData?.stats?.totalLikes ?? 0) }}
@@ -206,23 +206,14 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
               placeholder="e.g. compact 3B Thai tool-calling Qwen model for edge GGUF inference"
               class="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-[#16161A] border border-[#2C2C33] rounded-lg text-[#ECECEF] placeholder:text-[#7D808A] focus:outline-none focus:border-[var(--accent)]"
             />
-            <label class="inline-flex items-center justify-center px-3.5 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer shrink-0">
-              <input
-                type="file"
-                accept="image/*,audio/*"
-                (change)="handleMediaAttach($event)"
-                class="hidden"
-              />
-              <span>{{ queryMedia() ? 'Media Attached' : 'Attach Image/Audio' }}</span>
-            </label>
             <button
               type="submit"
-              [disabled]="semanticLoading() || (!semanticQuery.trim() && !queryMedia())"
+              [disabled]="semanticLoading() || !semanticQuery.trim()"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
             >
               {{ semanticLoading() ? 'Ranking...' : 'Rank Matches' }}
             </button>
-            @if (semanticScores() || queryMedia()) {
+            @if (semanticScores()) {
               <button
                 type="button"
                 (click)="clearSemanticSearch()"
@@ -233,11 +224,18 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
             }
           </form>
 
-          @if (queryMedia(); as media) {
-            <p class="text-xs text-[var(--accent-secondary)]">
-              Attached {{ media.kind }}: {{ media.name }}
-            </p>
-          }
+          <div class="flex flex-wrap items-center gap-3 text-xs text-[#7D808A]">
+            <span>Quick queries:</span>
+            @for (q of semanticPresets; track q) {
+              <button
+                type="button"
+                (click)="applySemanticPreset(q)"
+                class="text-[#B5B7C0] hover:text-[var(--accent-bright)] underline underline-offset-2 decoration-[#3A3A44] cursor-pointer"
+              >
+                {{ q }}
+              </button>
+            }
+          </div>
 
           @if (semanticError()) {
             <div class="p-3 text-xs text-[#E09B6B] bg-[#1B120C] border border-[#6E3F21] rounded-lg">
@@ -520,7 +518,12 @@ export class RepositoriesComponent implements OnChanges {
   readonly keyword = signal<string>("");
 
   semanticQuery = "";
-  readonly queryMedia = signal<{ name: string; mimeType: string; data: string; kind: "image" | "audio" } | null>(null);
+  readonly semanticPresets = [
+    "SakThai 0.5B GGUF",
+    "Qwen2.5 3B tool-calling",
+    "House of Sak",
+    "sakthai-combined dataset",
+  ];
   readonly semanticScores = signal<Record<string, number> | null>(null);
   readonly semanticMeta = signal<{ dimensions: number; cachedCount: number; embeddedCount: number } | null>(null);
   readonly semanticLoading = signal(false);
@@ -590,35 +593,13 @@ export class RepositoriesComponent implements OnChanges {
     }
   }
 
-  handleMediaAttach(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    const isImage = file.type.startsWith("image/");
-    const isAudio = file.type.startsWith("audio/");
-    if (!isImage && !isAudio) {
-      this.semanticError.set("Attach an image (PNG/JPEG/WebP) or audio clip (MP3/WAV) for multimodal matching.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || "");
-      const base64 = result.includes(",") ? result.split(",")[1] : result;
-      this.queryMedia.set({
-        name: file.name,
-        mimeType: file.type,
-        data: base64,
-        kind: isImage ? "image" : "audio",
-      });
-      this.semanticError.set(null);
-    };
-    reader.readAsDataURL(file);
-    input.value = "";
+  applySemanticPreset(preset: string) {
+    this.semanticQuery = preset;
+    void this.handleSemanticSearch();
   }
 
   async handleSemanticSearch() {
-    const media = this.queryMedia();
-    if (!this.semanticQuery.trim() && !media) return;
+    if (!this.semanticQuery.trim()) return;
     const list = this.repos();
     if (list.length === 0) {
       this.semanticError.set("No repositories loaded yet to rank.");
@@ -636,7 +617,6 @@ export class RepositoriesComponent implements OnChanges {
       const data = await this.api.semanticSearch({
         query: this.semanticQuery.trim(),
         items,
-        queryMedia: media ? { data: media.data, mimeType: media.mimeType } : undefined,
       });
 
       const map: Record<string, number> = {};
@@ -660,7 +640,6 @@ export class RepositoriesComponent implements OnChanges {
 
   clearSemanticSearch() {
     this.semanticQuery = "";
-    this.queryMedia.set(null);
     this.semanticScores.set(null);
     this.semanticMeta.set(null);
     this.semanticError.set(null);

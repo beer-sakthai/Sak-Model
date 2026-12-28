@@ -63,6 +63,44 @@ const STARTER_ARCHITECTURE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBo
   </g>
 </svg>`;
 
+const STARTER_SAK_CYCLE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <g id="obsidian-frame">
+    <rect x="0" y="0" width="960" height="540" fill="#070708" />
+    <rect x="28" y="28" width="904" height="484" rx="14" fill="#0F0F12" stroke="#D4AF37" stroke-width="1.5" />
+  </g>
+  <g id="orbital-rings">
+    <circle cx="480" cy="286" r="176" fill="none" stroke="#2C2C33" stroke-width="1.5" stroke-dasharray="6 5" />
+    <circle cx="480" cy="286" r="118" fill="none" stroke="#D4AF37" stroke-width="1.5" />
+    <circle cx="480" cy="286" r="64" fill="#14120B" stroke="#E5C158" stroke-width="2" />
+  </g>
+  <g id="sak-core">
+    <text x="480" y="280" text-anchor="middle" fill="#E5C158" font-family="serif" font-size="20" font-weight="700">SakThai</text>
+    <text x="480" y="302" text-anchor="middle" fill="#C0C2C9" font-family="monospace" font-size="11">HOUSE OF SAK</text>
+  </g>
+  <g id="stage-dream-hope">
+    <rect x="408" y="84" width="144" height="44" rx="8" fill="#16161A" stroke="#D4AF37" stroke-width="1.5" />
+    <text x="480" y="111" text-anchor="middle" fill="#E5C158" font-family="sans-serif" font-size="14" font-weight="600">01 · Dream</text>
+    <rect x="614" y="176" width="144" height="44" rx="8" fill="#16161A" stroke="#C0C2C9" stroke-width="1.5" />
+    <text x="686" y="203" text-anchor="middle" fill="#ECECEF" font-family="sans-serif" font-size="14" font-weight="600">02 · Hope</text>
+  </g>
+  <g id="stage-care-joy">
+    <rect x="614" y="344" width="144" height="44" rx="8" fill="#16161A" stroke="#B87333" stroke-width="1.5" />
+    <text x="686" y="371" text-anchor="middle" fill="#D68E5C" font-family="sans-serif" font-size="14" font-weight="600">03 · Care</text>
+    <rect x="408" y="442" width="144" height="44" rx="8" fill="#16161A" stroke="#D4AF37" stroke-width="1.5" />
+    <text x="480" y="469" text-anchor="middle" fill="#E5C158" font-family="sans-serif" font-size="14" font-weight="600">04 · Joy</text>
+  </g>
+  <g id="stage-trust-growth">
+    <rect x="202" y="344" width="144" height="44" rx="8" fill="#16161A" stroke="#C0C2C9" stroke-width="1.5" />
+    <text x="274" y="371" text-anchor="middle" fill="#ECECEF" font-family="sans-serif" font-size="14" font-weight="600">05 · Trust</text>
+    <rect x="202" y="176" width="144" height="44" rx="8" fill="#16161A" stroke="#B87333" stroke-width="1.5" />
+    <text x="274" y="203" text-anchor="middle" fill="#D68E5C" font-family="sans-serif" font-size="14" font-weight="600">06 · Growth</text>
+  </g>
+  <g id="crest-title">
+    <text x="58" y="72" fill="#E5C158" font-family="serif" font-size="22" font-weight="700">The 6-Stage Sak Cycle</text>
+    <text x="58" y="96" fill="#9EA0AA" font-family="monospace" font-size="12">Dream · Hope · Care · Joy · Trust · Growth</text>
+  </g>
+</svg>`;
+
 const PROMPT_PRESETS = [
   {
     label: "SakThai Architecture",
@@ -126,17 +164,24 @@ function normalizeHex(color: string | null): string | null {
             </label>
             <button
               type="button"
+              (click)="loadSakCycleCrest()"
+              class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] cursor-pointer transition-colors"
+            >
+              Sak Cycle Crest
+            </button>
+            <button
+              type="button"
               (click)="resetStarter()"
               class="px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] cursor-pointer transition-colors"
             >
-              Reset Starter
+              Architecture Starter
             </button>
             <button
               type="button"
               (click)="downloadAsset()"
               class="px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] cursor-pointer transition-colors"
             >
-              Export {{ showingRaster() ? 'PNG' : 'SVG' }}
+              Export SVG
             </button>
           </div>
         </div>
@@ -159,46 +204,21 @@ function normalizeHex(color: string | null): string | null {
             rows="3"
             [(ngModel)]="prompt"
             name="layerPrompt"
-            placeholder="Describe a technical diagram, model card visual, or vector emblem..."
+            placeholder="Describe a 3-tier system diagram, model pipeline, or House of Sak blueprint..."
             class="w-full px-3.5 py-2.5 text-sm bg-[#16161A] border border-[#2C2C33] rounded-lg text-[#ECECEF] placeholder:text-[#7D808A] focus:outline-none focus:border-[var(--accent)]"
           ></textarea>
 
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              @for (m of modes; track m.id) {
-                <button
-                  type="button"
-                  (click)="mode = m.id"
-                  [class]="
-                    mode === m.id
-                      ? 'px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                      : 'px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
-                  "
-                >
-                  {{ m.label }}
-                </button>
-              }
-
-              @if (mode !== 'svg_layering') {
-                <select
-                  [(ngModel)]="aspectRatio"
-                  name="aspectRatio"
-                  class="px-3 py-1.5 text-xs bg-[#16161A] border border-[#2C2C33] rounded-lg text-[#ECECEF]"
-                >
-                  <option value="16:9">16:9</option>
-                  <option value="1:1">1:1</option>
-                  <option value="3:2">3:2</option>
-                  <option value="4:3">4:3</option>
-                </select>
-              }
-            </div>
+            <p class="text-xs font-mono text-[#8E919B]">
+              Output: Editable 3-tier Layered SVG (&lt;g&gt; groups · Gold, Silver &amp; Copper)
+            </p>
 
             <button
               type="submit"
               [disabled]="generating() || !prompt.trim()"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ generating() ? 'Synthesizing locally with SakThai...' : 'Generate Visual' }}
+              {{ generating() ? 'Synthesizing locally with SakThai...' : 'Generate Layered SVG' }}
             </button>
           </div>
         </form>
@@ -216,30 +236,14 @@ function normalizeHex(color: string | null): string | null {
         <div class="lg:col-span-8 bg-[#0F0F12] border border-[#26262C] rounded-xl overflow-hidden flex flex-col">
           <div class="px-5 py-3 bg-[#141418] border-b border-[#26262C] flex items-center justify-between gap-2 text-xs">
             <span class="font-medium text-[#ECECEF]">{{ sourceOrigin() }}</span>
-            @if (rasterPreviewUrl() && svgMarkup()) {
-              <button
-                type="button"
-                (click)="preferRaster.set(!preferRaster())"
-                class="text-[var(--accent-bright)] hover:text-[var(--accent-hover)] cursor-pointer"
-              >
-                {{ preferRaster() ? 'Switch to Editable SVG' : 'View Raster Preview' }}
-              </button>
-            }
+            <span class="font-mono text-[#7D808A]">{{ parsed().layers.length }} layers · {{ parsed().textNodes.length }} text nodes</span>
           </div>
 
           <div class="p-6 flex-1 flex items-center justify-center bg-[#09090B] min-h-[420px]">
-            @if (showingRaster() && rasterPreviewUrl()) {
-              <img
-                [src]="rasterPreviewUrl()"
-                alt="Generated preview"
-                class="max-w-full max-h-[500px] rounded-lg border border-[#26262C]"
-              />
-            } @else {
-              <div
-                class="w-full [&_svg]:w-full [&_svg]:h-auto [&_svg]:max-h-[500px] [&_svg]:rounded-lg"
-                [innerHTML]="safeSvg()"
-              ></div>
-            }
+            <div
+              class="w-full [&_svg]:w-full [&_svg]:h-auto [&_svg]:max-h-[500px] [&_svg]:rounded-lg"
+              [innerHTML]="safeSvg()"
+            ></div>
           </div>
         </div>
 
@@ -262,11 +266,7 @@ function normalizeHex(color: string | null): string | null {
           </div>
 
           <div class="p-4 max-h-[500px] overflow-y-auto">
-            @if (showingRaster()) {
-              <p class="text-sm text-[#9EA0AA] py-6 text-center">
-                Switch to <strong class="text-[var(--accent-bright)]">Layered SVG</strong> mode to toggle &lt;g&gt; layers, edit text copy live, and restyle vector colors.
-              </p>
-            } @else if (inspectorTab() === 'layers') {
+            @if (inspectorTab() === 'layers') {
               @if (parsed().layers.length === 0) {
                 <p class="text-sm text-[#7D808A] py-6 text-center">
                   No top-level &lt;g&gt; groups found in this SVG.
@@ -375,11 +375,6 @@ export class LayerStudioComponent {
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly presets = PROMPT_PRESETS;
-  readonly modes = [
-    { id: "svg_layering" as const, label: "Layered SVG" },
-    { id: "transparent_cutout" as const, label: "Transparent Cutout" },
-    { id: "standard" as const, label: "1K Image" },
-  ];
   readonly inspectorTabs = [
     { id: "layers" as const, label: "Layers" },
     { id: "text" as const, label: "Copy" },
@@ -387,20 +382,12 @@ export class LayerStudioComponent {
   ];
 
   prompt = PROMPT_PRESETS[0].prompt;
-  mode: "svg_layering" | "transparent_cutout" | "standard" = "svg_layering";
-  aspectRatio = "16:9";
 
   readonly svgMarkup = signal<string>(sanitizeSvg(STARTER_ARCHITECTURE_SVG));
-  readonly rasterPreviewUrl = signal<string | null>(null);
-  readonly preferRaster = signal(false);
   readonly sourceOrigin = signal("SakThai Starter Blueprint (Live Editable SVG)");
   readonly inspectorTab = signal<"layers" | "text" | "colors">("layers");
   readonly generating = signal(false);
   readonly error = signal<string | null>(null);
-
-  readonly showingRaster = computed(
-    () => Boolean(this.rasterPreviewUrl()) && (!this.svgMarkup() || this.preferRaster())
-  );
 
   readonly safeSvg = computed<SafeHtml>(() =>
     this.sanitizer.bypassSecurityTrustHtml(this.svgMarkup())
@@ -526,23 +513,13 @@ export class LayerStudioComponent {
     try {
       const data = await this.api.generateLayers({
         prompt: this.prompt.trim(),
-        mode: this.mode,
-        aspectRatio: this.aspectRatio,
+        mode: "svg_layering",
+        aspectRatio: "16:9",
       });
 
       if (data.svg) {
         this.svgMarkup.set(sanitizeSvg(data.svg));
-        this.rasterPreviewUrl.set(data.previewDataUrl || null);
-        this.preferRaster.set(false);
-        this.sourceOrigin.set("Synthesized locally with SakThai (Layered SVG)");
-      } else if (data.previewDataUrl) {
-        this.rasterPreviewUrl.set(data.previewDataUrl);
-        this.preferRaster.set(true);
-        this.sourceOrigin.set(
-          this.mode === "transparent_cutout"
-            ? "Synthesized locally with SakThai (Cutout)"
-            : "Synthesized locally with SakThai (Preview)"
-        );
+        this.sourceOrigin.set(data.notes || "Synthesized locally with SakThai (Layered SVG)");
       }
     } catch (err) {
       this.error.set(
@@ -565,8 +542,6 @@ export class LayerStudioComponent {
         return;
       }
       this.svgMarkup.set(clean);
-      this.rasterPreviewUrl.set(null);
-      this.preferRaster.set(false);
       this.sourceOrigin.set(`Uploaded: ${file.name}`);
       this.error.set(null);
     };
@@ -574,22 +549,19 @@ export class LayerStudioComponent {
     input.value = "";
   }
 
+  loadSakCycleCrest() {
+    this.svgMarkup.set(sanitizeSvg(STARTER_SAK_CYCLE_SVG));
+    this.sourceOrigin.set("House of Sak · 6-Stage Cycle Crest (Live Editable SVG)");
+    this.error.set(null);
+  }
+
   resetStarter() {
     this.svgMarkup.set(sanitizeSvg(STARTER_ARCHITECTURE_SVG));
-    this.rasterPreviewUrl.set(null);
-    this.preferRaster.set(false);
     this.sourceOrigin.set("SakThai Starter Blueprint (Live Editable SVG)");
     this.error.set(null);
   }
 
   downloadAsset() {
-    if (this.showingRaster() && this.rasterPreviewUrl()) {
-      const a = document.createElement("a");
-      a.href = this.rasterPreviewUrl()!;
-      a.download = "sakthai-visual.png";
-      a.click();
-      return;
-    }
     const blob = new Blob([this.svgMarkup()], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

@@ -292,7 +292,7 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
     const secretRegex =
       /\b(AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z_-]{20,}|hf_[0-9A-Za-z]{20,})\b/;
     const forbiddenApiKeyRegex = /\b(GEMINI_API_KEY|VITE_.*API_KEY|@google\/genai)\b/i;
-    const staleCloudBrandingRegex = /\b(Nano Banana|Gemini 4|Gemini Decision|Gemini Helium|Gemini Embedding)\b/i;
+    const staleCloudBrandingRegex = /\b(Nano Banana|Gemini 4|Gemini Decision|Decision 2|Gemini Helium|Gemini Embedding)\b/i;
 
     function scanFile(full: string) {
       const content = fs.readFileSync(full, "utf-8");

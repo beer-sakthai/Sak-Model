@@ -1,6 +1,7 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from "@angular/core";
+import { Component, OnDestroy, OnInit, computed, inject, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { StudioApiService } from "./services/studio-api.service";
+import { MetallicAudioService } from "./services/metallic-audio.service";
 import { SakthaiChatComponent } from "./components/sakthai-chat.component";
 import { SakthaiEngineComponent } from "./components/sakthai-engine.component";
 import { RepositoriesComponent } from "./components/repositories.component";
@@ -11,21 +12,7 @@ import { RubricJudgeComponent } from "./components/rubric-judge.component";
 import { DeepReasonerComponent } from "./components/deep-reasoner.component";
 import type { HfProfileData, StudioTab } from "../types/studio";
 
-type PaletteEmphasis = "gold" | "silver" | "copper";
 type ToolSubTab = "documents" | "decisions" | "reasoning" | "layers";
-
-const PALETTE_STORAGE_KEY = "sakthai_palette_emphasis";
-
-const PALETTE_OPTIONS: Array<{
-  id: PaletteEmphasis;
-  label: string;
-  fullLabel: string;
-  swatch: string;
-}> = [
-  { id: "gold", label: "Gold", fullLabel: "Burnished Gold", swatch: "#D4AF37" },
-  { id: "silver", label: "Silver", fullLabel: "Sterling Silver", swatch: "#D2D4DC" },
-  { id: "copper", label: "Copper", fullLabel: "Copper", swatch: "#CE824B" },
-];
 
 const NAV_ITEMS: Array<{ id: StudioTab; label: string }> = [
   { id: "chat", label: "SakThai Chat" },
@@ -57,17 +44,32 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
     DeepReasonerComponent,
   ],
   template: `
-    <div class="min-h-screen flex flex-col bg-[#070708] text-[#ECECEF]">
-      <!-- Top Bar — Clean 3-Zone Contract -->
-      <header class="sticky top-0 z-40 bg-[#070708]/95 backdrop-blur-xs border-b border-[#26262C]">
+    <div class="min-h-screen flex flex-col text-[#ECECEF]">
+      <!-- Top Bar — Clean 3-Zone Architectural Header -->
+      <header class="sticky top-0 z-40 bg-[#070708]/92 backdrop-blur-md">
         <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          <!-- Zone 1: Single-line Brand Wordmark -->
+          <!-- Zone 1: SakThai Metallic Crest + Wordmark -->
           <button
             type="button"
+            data-sound="tab"
             (click)="navigateTo('chat')"
-            class="font-display text-xl font-bold tracking-wide text-[var(--accent-bright)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            class="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer group"
           >
-            SakThai
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 32 32"
+              fill="none"
+              aria-hidden="true"
+              class="shrink-0 transition-transform duration-300 group-hover:rotate-12"
+            >
+              <circle cx="16" cy="16" r="13.5" stroke="#D4AF37" stroke-width="1.4" />
+              <circle cx="16" cy="16" r="8.5" stroke="#C0C2C9" stroke-width="1" stroke-dasharray="3 2.5" />
+              <circle cx="16" cy="16" r="3.2" fill="#E5C158" stroke="#B87333" stroke-width="1" />
+            </svg>
+            <span class="font-display text-xl font-bold tracking-wide text-[var(--accent-bright)] group-hover:text-[var(--accent-hover)] transition-colors">
+              SakThai
+            </span>
           </button>
 
           <!-- Zone 2: 5 Clean Single-Line Navigation Links -->
@@ -78,11 +80,12 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             @for (item of navItems; track item.id) {
               <button
                 type="button"
+                data-sound="tab"
                 (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
-                    ? 'py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[#ECECEF] border-[var(--accent)]'
-                    : 'py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[#8E919B] border-transparent hover:text-[#ECECEF]'
+                    ? 'py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[var(--accent-bright)] border-[var(--accent)]'
+                    : 'py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[#9EA0AA] border-transparent hover:text-[#ECECEF]'
                 "
               >
                 {{ item.label }}
@@ -90,39 +93,41 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             }
           </nav>
 
-          <!-- Zone 3: Palette Emphasis & Primary SakThai Engine Action -->
-          <div class="flex items-center gap-3 shrink-0">
-            <div
-              role="group"
-              aria-label="Palette emphasis"
-              class="inline-flex items-center gap-0.5 p-1 bg-[#121215] border border-[#26262C] rounded-lg shrink-0"
+          <!-- Zone 3: Metallic Audio Toggle & Primary SakThai Engine Action -->
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-sound="silent"
+              (click)="audio.toggle()"
+              [attr.aria-pressed]="audio.enabled()"
+              [attr.aria-label]="audio.enabled() ? 'Mute metallic UI audio feedback' : 'Enable metallic UI audio feedback'"
+              [title]="audio.enabled() ? 'Metallic Audio: ON (Click to mute)' : 'Metallic Audio: Muted (Click to enable)'"
+              [class]="
+                audio.enabled()
+                  ? 'inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#12110E] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] transition-colors cursor-pointer shrink-0'
+                  : 'inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#101014] border border-[#26262C] text-[#6E717C] hover:text-[#C0C2C9] hover:border-[#3A3A44] transition-colors cursor-pointer shrink-0'
+              "
             >
-              @for (opt of paletteOptions; track opt.id) {
-                <button
-                  type="button"
-                  [attr.aria-pressed]="palette() === opt.id"
-                  [title]="'Switch accent to ' + opt.fullLabel"
-                  (click)="palette.set(opt.id)"
-                  [class]="
-                    palette() === opt.id
-                      ? 'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#232329] text-[#ECECEF]'
-                      : 'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#7D808A] hover:text-[#ECECEF]'
-                  "
-                >
-                  <span
-                    aria-hidden="true"
-                    class="w-2.5 h-2.5 rounded-full shrink-0 border border-black/40"
-                    [style.backgroundColor]="opt.swatch"
-                  ></span>
-                  <span class="hidden sm:inline">{{ opt.label }}</span>
-                </button>
+              @if (audio.enabled()) {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+              } @else {
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="22" y1="9" x2="16" y2="15"></line>
+                  <line x1="16" y1="9" x2="22" y2="15"></line>
+                </svg>
               }
-            </div>
+            </button>
 
             <button
               type="button"
+              data-sound="tab"
               (click)="navigateTo('engine')"
-              class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors whitespace-nowrap shrink-0 cursor-pointer max-w-[190px]"
+              class="gold-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer max-w-[200px]"
             >
               <span class="truncate">{{ engineActionLabel() }}</span>
             </button>
@@ -135,10 +140,11 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             @for (item of navItems; track item.id) {
               <button
                 type="button"
+                data-sound="tab"
                 (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
-                    ? 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[#ECECEF] border-[var(--accent)]'
+                    ? 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[var(--accent-bright)] border-[var(--accent)]'
                     : 'text-xs font-medium whitespace-nowrap shrink-0 py-1 border-b-2 cursor-pointer text-[#8E919B] border-transparent'
                 "
               >
@@ -147,6 +153,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             }
           </div>
         </div>
+        <div class="metallic-hairline"></div>
       </header>
 
       <!-- Main Workspace -->
@@ -233,26 +240,36 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
         }
       </main>
 
-      <!-- Quiet Editorial Footer -->
-      <footer class="border-t border-[#26262C] bg-[#0B0B0D] mt-16">
-        <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#7D808A]">
-          <p>
-            SakThai · House of Sak (Dream · Hope · Care · Joy · Trust · Growth) ·
+      <!-- Quiet Editorial Metallic Footer -->
+      <footer class="bg-[#09090B] mt-16">
+        <div class="metallic-hairline"></div>
+        <div class="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8E919B]">
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <span class="font-display font-semibold text-[var(--accent-bright)]">SakThai</span>
+            <span class="text-[#4A4B54]" aria-hidden="true">·</span>
+            <button
+              type="button"
+              (click)="navigateTo('agentbench')"
+              class="text-[#B5B7C0] hover:text-[var(--accent-bright)] transition-colors cursor-pointer"
+            >
+              Dream · Hope · Care · Joy · Trust · Growth
+            </button>
+            <span class="text-[#4A4B54]" aria-hidden="true">·</span>
             <a
               [href]="'https://huggingface.co/' + encodedAuthor()"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-[var(--accent)] hover:text-[var(--accent-bright)] underline underline-offset-2"
+              class="text-[var(--accent-secondary)] hover:text-[var(--accent-bright)] underline underline-offset-2"
             >
               huggingface.co/{{ authorHandle() }}
             </a>
-          </p>
+          </div>
           <div class="flex items-center gap-4 shrink-0">
-            <span class="text-[var(--accent-secondary)]">Zero API Keys · Local llama.cpp Runtime</span>
+            <span class="font-mono text-[11px] text-[#9EA0AA]">Zero API Keys · Local llama.cpp</span>
             <button
               type="button"
               (click)="copyVisitLink()"
-              class="px-3 py-1.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#26262C] hover:border-[var(--accent)] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              class="px-3 py-1.5 text-xs font-medium text-[#ECECEF] bg-[#121216] border border-[#2C2C34] hover:border-[var(--accent)] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
               {{ visitLinkCopied() ? 'Link Copied' : 'Share Visit Link' }}
             </button>
@@ -264,15 +281,15 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly api = inject(StudioApiService);
+  readonly audio = inject(MetallicAudioService);
   private profileController: AbortController | null = null;
+  private detachAudioFeedback: (() => void) | null = null;
 
   readonly navItems = NAV_ITEMS;
   readonly toolSubItems = TOOL_SUB_ITEMS;
-  readonly paletteOptions = PALETTE_OPTIONS;
 
   readonly activeTab = signal<StudioTab>("chat");
   readonly activeToolSub = signal<ToolSubTab>("documents");
-  readonly palette = signal<PaletteEmphasis>(this.loadInitialPalette());
   readonly authorHandle = signal("Nanthasit");
   readonly hubData = signal<HfProfileData | null>(null);
   readonly hubModels = computed(() =>
@@ -293,37 +310,15 @@ export class AppComponent implements OnInit, OnDestroy {
     return "Download SakThai";
   });
 
-  constructor() {
-    effect(() => {
-      const accent = this.palette();
-      document.documentElement.dataset.accent = accent;
-      try {
-        localStorage.setItem(PALETTE_STORAGE_KEY, accent);
-      } catch {
-        // Ignore storage write errors
-      }
-    });
-  }
-
   ngOnInit(): void {
+    this.detachAudioFeedback = this.audio.installGlobalButtonFeedback();
     void this.api.refreshRuntimeStatus();
     void this.loadHubProfile(this.authorHandle(), false);
   }
 
   ngOnDestroy(): void {
     this.profileController?.abort();
-  }
-
-  private loadInitialPalette(): PaletteEmphasis {
-    try {
-      const saved = localStorage.getItem(PALETTE_STORAGE_KEY);
-      if (saved === "gold" || saved === "silver" || saved === "copper") {
-        return saved;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return "gold";
+    this.detachAudioFeedback?.();
   }
 
   encodedAuthor(): string {
@@ -341,6 +336,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   navigateTo(tab: StudioTab) {
+    this.audio.playTabSwitch();
     if (tab === "documents" || tab === "decisions" || tab === "reasoning" || tab === "layers") {
       this.activeToolSub.set(tab);
       this.activeTab.set("tools");

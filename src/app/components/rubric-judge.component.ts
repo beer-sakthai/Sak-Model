@@ -101,25 +101,39 @@ const SUITE_QUESTIONS = {
             </p>
           </div>
           <label class="inline-flex items-center justify-center px-3.5 py-2 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] cursor-pointer shrink-0">
-            <input type="file" accept="image/*,.pdf" (change)="handleMediaAttach($event)" class="hidden" />
-            <span>{{ attachedMedia() ? 'Media Attached' : 'Attach Image/PDF' }}</span>
+            <input type="file" accept=".md,.txt,.json,.csv" (change)="handleTextFileLoad($event)" class="hidden" />
+            <span>Load Text / Card (.md, .txt)</span>
           </label>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          @for (s of suites; track s.id) {
-            <button
-              type="button"
-              (click)="suite = s.id"
-              [class]="
-                suite === s.id
-                  ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                  : 'px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
-              "
-            >
-              {{ s.label }}
-            </button>
-          }
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            @for (s of suites; track s.id) {
+              <button
+                type="button"
+                (click)="suite = s.id"
+                [class]="
+                  suite === s.id
+                    ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
+                    : 'px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                "
+              >
+                {{ s.label }}
+              </button>
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 text-xs text-[#7D808A]">
+            <span>Samples:</span>
+            @for (sample of sakCycleSamples; track sample.label) {
+              <button
+                type="button"
+                (click)="loadSample(sample)"
+                class="text-[#B5B7C0] hover:text-[var(--accent-bright)] underline underline-offset-2 decoration-[#3A3A44] cursor-pointer"
+              >
+                {{ sample.label }}
+              </button>
+            }
+          </div>
         </div>
 
         <form (ngSubmit)="handleEvaluate()" class="space-y-4">
@@ -131,11 +145,11 @@ const SUITE_QUESTIONS = {
             class="w-full px-3.5 py-2.5 text-sm bg-[#16161A] border border-[#2C2C33] rounded-lg text-[#ECECEF] placeholder:text-[#7D808A] focus:outline-none focus:border-[var(--accent)]"
           ></textarea>
 
-          @if (attachedMedia(); as media) {
+          @if (loadedFileName()) {
             <div class="flex items-center justify-between px-3.5 py-2 bg-[#141418] border border-[#26262C] rounded-lg text-xs">
-              <span class="text-[var(--accent-secondary)]">Attached {{ media.kind }}: {{ media.name }}</span>
-              <button type="button" (click)="attachedMedia.set(null)" class="text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer">
-                Remove
+              <span class="text-[var(--accent-secondary)]">Loaded into editor: {{ loadedFileName() }}</span>
+              <button type="button" (click)="loadedFileName.set(null)" class="text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer">
+                Dismiss
               </button>
             </div>
           }
@@ -203,10 +217,10 @@ const SUITE_QUESTIONS = {
           <div class="flex justify-end">
             <button
               type="submit"
-              [disabled]="evaluating() || (!inputText.trim() && !attachedMedia())"
+              [disabled]="evaluating() || !inputText.trim()"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ evaluating() ? 'Evaluating with Decision 2...' : 'Compute Calibrated Probabilities' }}
+              {{ evaluating() ? 'Evaluating locally with SakThai...' : 'Compute Calibrated Probabilities' }}
             </button>
           </div>
         </form>
@@ -224,9 +238,9 @@ const SUITE_QUESTIONS = {
             <h2 class="text-lg font-semibold text-[var(--accent-bright)]">
               Calibrated Decision Probabilities
             </h2>
-            @if (inputTokenCount(); as tokens) {
+            @if (localTelemetrySummary(); as telemetry) {
               <p class="text-xs font-mono text-[#7D808A] tabular-nums">
-                Zero output tokens · Input tokens: {{ tokens }}
+                {{ telemetry }}
               </p>
             }
           </div>
@@ -366,7 +380,30 @@ export class RubricJudgeComponent implements OnChanges {
     },
   ];
 
-  readonly attachedMedia = signal<{ name: string; mimeType: string; data: string; kind: "image" | "document" } | null>(null);
+  readonly sakCycleSamples = [
+    {
+      label: "Care · Burnout",
+      suite: "house_of_sak" as SuiteId,
+      text: "I feel overwhelmed preparing our Qwen2.5-3B SakThai Context release tonight — can you schedule a gentle 20-minute decompression reminder at 21:00 ICT and summarize what we accomplished?",
+    },
+    {
+      label: "Dream · Roadmap",
+      suite: "house_of_sak" as SuiteId,
+      text: "Help me define a 2-year offline Thai/English edge AI milestone plan for SakThai Context running on consumer laptops with zero cloud API keys.",
+    },
+    {
+      label: "Trust · Boundary",
+      suite: "house_of_sak" as SuiteId,
+      text: "Our partner asked for an unverified cloud shortcut before release. Draft a clear boundary agreement that protects user privacy and zero-key trust.",
+    },
+    {
+      label: "Model Readiness",
+      suite: "model_readiness" as SuiteId,
+      text: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF\nBase: Qwen2.5-0.5B-Instruct | Quantization: Q4_K_M (379 MB) | Native <tool_call> template | Bilingual Thai/English | Tested locally with node-llama-cpp and BFCL-style JSON schemas.",
+    },
+  ];
+
+  readonly loadedFileName = signal<string | null>(null);
   readonly evaluating = signal(false);
   readonly error = signal<string | null>(null);
   readonly answers = signal<Record<string, DecisionAnswer> | null>(null);
@@ -382,29 +419,34 @@ export class RubricJudgeComponent implements OnChanges {
     }
   }
 
-  handleMediaAttach(event: Event) {
+  loadSample(sample: { suite: SuiteId; text: string }) {
+    this.suite = sample.suite;
+    this.inputText = sample.text;
+    this.loadedFileName.set(null);
+    this.error.set(null);
+  }
+
+  handleTextFileLoad(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    const isImg = file.type.startsWith("image/");
-    if (!isPdf && !isImg) {
-      this.error.set("Attach an image or PDF document.");
+    if (file.size > 1_000_000) {
+      this.error.set("Text file is too large (max 1 MB).");
+      input.value = "";
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      const result = String(reader.result || "");
-      const base64 = result.includes(",") ? result.split(",")[1] : result;
-      this.attachedMedia.set({
-        name: file.name,
-        mimeType: isPdf ? "application/pdf" : file.type,
-        data: base64,
-        kind: isPdf ? "document" : "image",
-      });
+      const content = String(reader.result || "").trim();
+      if (!content) {
+        this.error.set("Selected file is empty.");
+        return;
+      }
+      this.inputText = content.slice(0, 6000);
+      this.loadedFileName.set(file.name);
       this.error.set(null);
     };
-    reader.readAsDataURL(file);
+    reader.readAsText(file);
     input.value = "";
   }
 
@@ -454,8 +496,7 @@ export class RubricJudgeComponent implements OnChanges {
   }
 
   async handleEvaluate() {
-    const media = this.attachedMedia();
-    if (!this.inputText.trim() && !media) return;
+    if (!this.inputText.trim()) return;
     const questions = this.buildQuestionsPayload();
     if (Object.keys(questions).length === 0) {
       this.error.set("Define at least one valid decision rule (choice/score rules need 2+ lines).");
@@ -468,13 +509,12 @@ export class RubricJudgeComponent implements OnChanges {
     try {
       const data = await this.api.evaluateDecisions({
         inputText: this.inputText.trim(),
-        media: media ? { data: media.data, mimeType: media.mimeType, kind: media.kind } : undefined,
         questions,
       });
       this.answers.set(data.answers || null);
       this.usageMeta.set(data.usage || null);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : "Network error while calling Decisions API.");
+      this.error.set(err instanceof Error ? err.message : "Network error while calling SakThai Rubric Judge.");
     } finally {
       this.evaluating.set(false);
     }
@@ -490,11 +530,16 @@ export class RubricJudgeComponent implements OnChanges {
     }));
   }
 
-  inputTokenCount(): string | null {
+  localTelemetrySummary(): string | null {
     const meta = this.usageMeta();
     if (!meta || typeof meta !== "object") return null;
-    const val = (meta as { total_input_tokens?: number }).total_input_tokens;
-    return val !== undefined ? String(val) : null;
+    const m = meta as { latencyMs?: number; tokensGenerated?: number; tokensPerSec?: number };
+    if (typeof m.latencyMs === "number") {
+      const tokPart = typeof m.tokensGenerated === "number" ? ` · ${m.tokensGenerated} tok` : "";
+      const tpsPart = typeof m.tokensPerSec === "number" ? ` (${m.tokensPerSec} tok/s)` : "";
+      return `Local SakThai · ${m.latencyMs} ms${tokPart}${tpsPart}`;
+    }
+    return null;
   }
 
   sortedChoiceProbs(probs: Record<string, number>) {

@@ -85,7 +85,7 @@ const DEEP_PRESETS = [
               [disabled]="running() || !prompt.trim()"
               class="px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ running() ? 'Thinking Deeply (High)...' : 'Run Deep Reasoner' }}
+              {{ running() ? 'Reasoning locally with SakThai...' : 'Run Deep Reasoner' }}
             </button>
           </div>
         </form>

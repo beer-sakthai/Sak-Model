@@ -21,18 +21,27 @@ import type { StructuredDocExtraction } from "../../types/studio";
               Document &amp; Model Card Analyzer
             </h1>
             <p class="text-sm text-[#B5B7C0] mt-1 max-w-3xl">
-              Upload research papers, benchmark spreadsheets, slide decks, or inspect a Hugging Face README card for grounded summaries, structured JSON extraction, or Q&amp;A.
+              Upload Markdown model cards, CSV benchmark logs, JSON configs, YAML specs, or source files for local SakThai summaries, structured JSON extraction, or grounded Q&amp;A.
             </p>
           </div>
-          <label class="inline-flex items-center justify-center px-4 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer shrink-0">
-            <input
-              type="file"
-              accept=".pdf,.docx,.xlsx,.pptx,.md,.txt,.csv,.json"
-              (change)="handleFileChange($event)"
-              class="hidden"
-            />
-            <span>Upload Document</span>
-          </label>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="loadSampleCard()"
+              class="px-3.5 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer"
+            >
+              Load Sample Card
+            </button>
+            <label class="inline-flex items-center justify-center px-4 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer">
+              <input
+                type="file"
+                accept=".md,.txt,.csv,.json,.yaml,.yml,.ts,.js,.py"
+                (change)="handleFileChange($event)"
+                class="hidden"
+              />
+              <span>Upload File</span>
+            </label>
+          </div>
         </div>
 
         <form (ngSubmit)="handleAnalyze()" class="space-y-4">
@@ -70,7 +79,7 @@ import type { StructuredDocExtraction } from "../../types/studio";
                 rows="6"
                 [(ngModel)]="rawText"
                 name="docRawText"
-                placeholder="Upload a .pdf, .docx, .xlsx, .pptx file above, or paste a model card / technical memo here..."
+                placeholder="Upload a .md, .txt, .csv, .json, .yaml, or code file above, or paste a Hugging Face model card here..."
                 class="w-full px-3.5 py-2.5 text-xs font-mono bg-[#16161A] border border-[#2C2C33] rounded-lg text-[#ECECEF] placeholder:text-[#7D808A] focus:outline-none focus:border-[var(--accent)]"
               ></textarea>
             </div>
@@ -245,6 +254,19 @@ export class DocAnalyzerComponent implements OnChanges {
   clearFile() {
     this.file.set(null);
     this.sourceLabel = "";
+  }
+
+  loadSampleCard() {
+    this.file.set(null);
+    this.sourceLabel = "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF";
+    this.rawText = `# SakThai Context 0.5B Merged v9 (GGUF)
+
+- Base model: Qwen2.5-0.5B-Instruct
+- Fine-tuning dataset: Nanthasit/sakthai-combined (Thai + English tool calling & House of Sak 6-stage personas)
+- Quantizations: Q4_K_M (~379 MB, ~0.9 GB RAM), Q8_0 (~506 MB, ~1.1 GB RAM)
+- Native <tool_call> JSON schema support for Dream, Hope, Care, Joy, Trust, and Growth agents
+- Runtime: 100% local node-llama-cpp CPU execution with zero external API keys`;
+    this.error.set(null);
   }
 
   async handleAnalyze() {
