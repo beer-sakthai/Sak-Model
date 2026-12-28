@@ -36,6 +36,14 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
     assert.equal(res.headers.get("x-content-type-options"), "nosniff");
     assert.equal(res.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.ok(res.headers.get("permissions-policy")?.includes("geolocation=()"));
+    assert.equal(res.headers.get("x-dns-prefetch-control"), "off");
+    assert.equal(res.headers.get("x-permitted-cross-domain-policies"), "none");
+    assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
+    assert.equal(
+      res.headers.get("content-security-policy"),
+      "default-src 'none'; frame-ancestors 'none'"
+    );
+    assert.equal(res.headers.get("cache-control"), "no-store");
     assert.ok(res.headers.get("ratelimit"), "Expected standard RateLimit header on API routes");
     assert.ok(res.headers.get("ratelimit-policy"), "Expected RateLimit-Policy header on API routes");
 
@@ -324,5 +332,69 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
     scanDir(path.resolve(process.cwd(), "server"));
     scanFile(path.resolve(process.cwd(), "server.ts"));
     scanFile(path.resolve(process.cwd(), "package.json"));
+  });
+
+  it("strips prototype pollution keys cleanly from JSON API payloads", async () => {
+    const res = await fetch(`${baseUrl}/api/v2/benchmarks/house-of-sak`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        __proto__: { polluted: true },
+        constructor: { prototype: { polluted: true } },
+        testCases: [],
+      }),
+    });
+    assert.equal(res.status, 400);
+    assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  });
+
+  it("enforces GitHub community health files and high-security SHA-pinned Actions workflows", () => {
+    const root = process.cwd();
+    const requiredDocs = [
+      "CODE_OF_CONDUCT.md",
+      "CONTRIBUTING.md",
+      "SECURITY.md",
+      "SUPPORT.md",
+      ".github/CODEOWNERS",
+      ".github/PULL_REQUEST_TEMPLATE.md",
+      ".github/dependabot.yml",
+      ".github/ISSUE_TEMPLATE/config.yml",
+      ".github/ISSUE_TEMPLATE/bug_report.yml",
+      ".github/ISSUE_TEMPLATE/feature_request.yml",
+      ".github/ISSUE_TEMPLATE/model_benchmark_report.yml",
+      ".github/ISSUE_TEMPLATE/documentation.yml",
+    ];
+    for (const rel of requiredDocs) {
+      assert.ok(fs.existsSync(path.join(root, rel)), `Missing required GitHub file: ${rel}`);
+    }
+
+    const wfDir = path.join(root, ".github/workflows");
+    const wfFiles = fs.readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f));
+    assert.ok(wfFiles.length >= 4, "Expected at least 4 hardened GitHub Actions workflows");
+
+    for (const wf of wfFiles) {
+      const content = fs.readFileSync(path.join(wfDir, wf), "utf-8");
+      assert.match(
+        content,
+        /^permissions:\s*\{\s*\}\s*$/m,
+        `${wf} must declare top-level least-privilege "permissions: {}"`
+      );
+      const usesMatches = [...content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)];
+      for (const m of usesMatches) {
+        const ref = m[1].trim();
+        if (ref.startsWith("./")) continue;
+        assert.match(
+          ref,
+          /@[0-9a-f]{40}$/,
+          `${wf}: action "${ref}" must be pinned to a full 40-char commit SHA`
+        );
+      }
+      const checkoutCount = (content.match(/uses:\s*actions\/checkout@/g) || []).length;
+      const persistFalseCount = (content.match(/persist-credentials:\s*false/g) || []).length;
+      assert.ok(
+        persistFalseCount >= checkoutCount,
+        `${wf}: every actions/checkout step must disable persist-credentials`
+      );
+    }
   });
 });

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security Vulnerability (Private)
+    url: https://github.com/Nanthasit/sakthai-hub-studio/security/advisories/new
+    about: Never open public issues for security vulnerabilities or leaked secrets. Use GitHub Private Vulnerability Reporting instead.
+  - name: Official SakThai GGUF Models on Hugging Face
+    url: https://huggingface.co/Nanthasit
+    about: Browse official Nanthasit/sakthai-* GGUF checkpoints, model cards, and release notes.
+  - name: Support & Troubleshooting Guide
+    url: https://github.com/Nanthasit/sakthai-hub-studio/blob/main/SUPPORT.md
+    about: Check local Node.js 22 / llama.cpp setup and RAM fit troubleshooting before opening a ticket.

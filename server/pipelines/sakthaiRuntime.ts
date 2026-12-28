@@ -233,8 +233,14 @@ export async function startSakthaiModelDownload(modelId: string): Promise<Downlo
               : 0;
         });
 
-        nodeStream.on("error", reject);
-        fileStream.on("error", reject);
+        nodeStream.on("error", (err) => {
+          fileStream.destroy();
+          reject(err);
+        });
+        fileStream.on("error", (err) => {
+          nodeStream.destroy();
+          reject(err);
+        });
         fileStream.on("finish", () => resolve());
         nodeStream.pipe(fileStream);
       });
@@ -263,6 +269,8 @@ export function cancelSakthaiModelDownload(modelId: string): boolean {
   if (!entry || entry.state.status !== "downloading") {
     return false;
   }
+  entry.state.status = "cancelled";
+  entry.state.error = "Download cancelled by user.";
   entry.controller.abort();
   return true;
 }
@@ -374,7 +382,7 @@ export async function generateWithSakthai(params: {
   onToken?: (chunk: string) => void;
   signal?: AbortSignal;
 }): Promise<SakthaiInferenceResult> {
-  const { spec } = await ensureActiveSakthaiLoaded();
+  await ensureActiveSakthaiLoaded();
 
   return enqueueInference(async () => {
     if (!activeContext || !activeModelSpec) {
@@ -431,7 +439,7 @@ export async function chatWithSakthai(params: {
   onToken?: (chunk: string) => void;
   signal?: AbortSignal;
 }): Promise<SakthaiInferenceResult> {
-  const { spec } = await ensureActiveSakthaiLoaded();
+  await ensureActiveSakthaiLoaded();
 
   return enqueueInference(async () => {
     if (!activeContext || !activeModelSpec) {

@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage tests/*.test.ts",
     "check": "npm run lint && npm run test && npm run build",
     "audit:security": "npm audit --omit=dev --audit-level=high"
   },

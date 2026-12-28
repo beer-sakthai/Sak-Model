@@ -1,0 +1,60 @@
+name: Feature Request
+description: Propose a new local-first feature or UX enhancement for SakThai Hub Studio
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome ideas that strengthen local-first Thai/English AI workflows and the 6-stage **House of Sak Cycle** (**Dream, Hope, Care, Joy, Trust, Growth**).
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Feature Area
+      options:
+        - SakThai Chat & Sak Cycle Flow
+        - Dual GGUF Arena
+        - Sak Cycle Journal
+        - Model Engine & Quantization Support
+        - House of Sak Agent Bench & Regression Diffing
+        - Studio Tools & Architecture Diagrams
+        - Security, CI/CD & Developer Experience
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Opportunity
+      description: What workflow friction or user need does this solve?
+      placeholder: Describe the use case and who benefits...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Outline how the feature should look and behave.
+      placeholder: Explain the UX, API, or CLI behavior you envision...
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or workarounds you considered.
+
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Project Invariant Alignment
+      options:
+        - label: This proposal works 100% locally with official Nanthasit/sakthai-* GGUF weights and zero external API keys.
+          required: true
+        - label: Any UI additions respect the unified Obsidian, Gold, Copper, and Silver palette.
+          required: true
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

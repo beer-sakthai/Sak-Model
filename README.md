@@ -14,8 +14,9 @@
   <img src="https://img.shields.io/badge/Theme-Gold%20%C2%B7%20Copper%20%C2%B7%20Silver%20%C2%B7%20Black-B87333?style=for-the-badge&labelColor=0B0B0D" alt="Unified Metallic Theme" />
   <img src="https://img.shields.io/badge/Frontend-Angular%2022%20%2B%20Tailwind%20v4-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Backend-Express%20%2B%20node--llama--cpp-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="Express and node-llama-cpp" />
-  <img src="https://img.shields.io/badge/Tests-25%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="25 Tests Passing" />
-  <img src="https://img.shields.io/badge/License-MIT-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Tests-41%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="41 Tests Passing" />
+  <img src="https://img.shields.io/badge/Coverage-78%25%20Lines%20%C2%B7%2086%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
+  <img src="https://img.shields.io/badge/License-MIT-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="MIT License" />
 </p>
 
 </div>
@@ -26,14 +27,14 @@
 
 | Module | Status | Progress | Details |
 | :--- | :---: | :--- | :--- |
-| 🧠 **SakThai Local GGUF Engine** | 🟢 Live | `██████████ 100%` | Official `Nanthasit/sakthai-*` downloader, loader & streaming CPU inference |
+| 🧠 **SakThai Local GGUF Engine & RAM Advisor** | 🟢 Live | `██████████ 100%` | Official `Nanthasit/sakthai-*` downloader, Host RAM Fit & `tok/s` advisor, streaming CPU inference |
+| 🧭 **Guided First-Visit Welcome Tour Modal** | 🟢 Live | `██████████ 100%` | 3-step onboarding with instant SSE benchmark simulation & one-click 0.5B v9 GGUF pull |
+| ⚔️ **Dual GGUF Arena & Sak Cycle Journal** | 🟢 Live | `██████████ 100%` | Side-by-side `tok/s` + VRAM checkpoint comparator & 6-stage tagged developer reflection journal |
 | 🌀 **Interactive 6-Stage Sak Cycle Flow** | 🟢 Live | `██████████ 100%` | Orbital SVG visual flow (`Dream → Growth`), auto-tour & stage detail inspector |
 | 📐 **GGUF Size Evaluation Matrix** | 🟢 Live | `██████████ 100%` | Sortable `0.5B / 1.5B / 3.0B` speed vs. accuracy matrix with live run overlay & CSV export |
-| 🖥️ **Live SSE Terminal Debugger** | 🟢 Live | `██████████ 100%` | Real-time agent execution stream, filters, payload inspector & `.log` export |
+| 🖥️ **SSE Terminal & Regression Diffing** | 🟢 Live | `██████████ 100%` | Real-time agent logs + automated pass-fail regression diff between saved runs (`.diff` export) |
 | 🔔 **Web Audio Metallic Acoustics** | 🟢 Live | `██████████ 100%` | Synthesized titanium clicks, pentatonic Sak Cycle chimes & benchmark completion chords |
-| 📈 **Latency Sparklines & Frontier** | 🟢 Live | `██████████ 100%` | Run-over-run P50/P95 SVG sparklines & Accuracy-vs-Latency scatter plot |
-| 🌐 **Hugging Face Hub Explorer** | 🟢 Live | `██████████ 100%` | Live repo sync, model cards, bilingual semantic search & cohort comparison |
-| 🛡️ **Security, Rate Limit & Fuzzing** | 🟢 Verified | `██████████ 100%` | `express-rate-limit`, `fast-check` fuzzing, SHA-pinned CI, CodeQL & Scorecard |
+| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 41 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
 
 ---
 
@@ -231,14 +232,17 @@ Open **`http://localhost:3000`**:
 2. Click **Open Agent Bench & Terminal** to compare all 6 SakThai GGUF sizes in the **Evaluation Matrix** and run the live SSE benchmark immediately.
 3. Click **Download SakThai 0.5B v9 (379 MB)** in **Model Engine** or **SakThai Chat** to pull verified weights from Hugging Face and unlock offline streaming chat + local GGUF studio tools.
 
-### Quality, Security & Fuzz Verification
+### Quality, Test Coverage, Security & Fuzz Verification
 
 ```bash
 # TypeScript typecheck
 npm run lint
 
-# Run unit, API security, rate-limit, SSE stream & fast-check fuzz tests
+# Run all 41 unit, API route, security, rate-limit, SSE & fast-check fuzz tests
 npm test
+
+# Run full test suite with Node.js 22 V8 line/branch/function coverage report
+npm run test:coverage
 
 # Production Vite build
 npm run build
@@ -247,17 +251,43 @@ npm run build
 npm run audit:security
 ```
 
+#### Automated Test & V8 Coverage Summary (`npm run test:coverage`)
+
+| Module / Suite | Line % | Func % | Verified Scope |
+| :--- | :---: | :---: | :--- |
+| `src/app/utils/formatters.ts` | `100.0%` | `100.0%` | Compact metrics, ISO dates, parameter/byte/context formatting |
+| `server/pipelines/hubSource.ts` | `86.0%` | `84.6%` | Mocked HF profile/README/spec normalization, cache & stale fallback |
+| `server/pipelines/sakthaiCatalog.ts` | `84.5%` | `100.0%` | Verified `Nanthasit/sakthai-*` allowlist & GGUF filename enforcement |
+| `server.ts` | `82.6%` | `79.4%` | Express v2/v1 routes, headers, prototype-pollution guard, SSE & 429 limits |
+| `server/pipelines/sakthaiTasks.ts` | `63.5%` | `85.1%` | Bilingual semantic search, cohort/head-to-head & 6-stage Agent Bench |
+| **Overall Suite (6 Suites · 41 Tests)** | **`77.9%`** | **`85.9%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
+
 ---
 
 ## 🛡️ Security & Supply-Chain Hardening
 
 - **Zero Secrets / Zero Cloud Keys**: Enforced by automated repository tests scanning `src/`, `server/`, `server.ts`, and `package.json`.
-- **Layered Express Rate Limiting**: `express-rate-limit` protects API endpoints, heavy download/inference streams, and production `sendFile` routes with `trust proxy` enabled.
+- **Layered Express Rate Limiting & Hardened Headers**: `express-rate-limit` protects API endpoints, heavy download/inference streams, and production `sendFile` routes; responses enforce `nosniff`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`, strict API `Content-Security-Policy`, `Cache-Control: no-store`, and recursive JSON prototype-pollution sanitization.
 - **Strict Path Confinement & Allowlist**: GGUF paths enforce trailing `path.sep` boundary verification and only accept models in the official `Nanthasit/sakthai-*` catalog.
 - **Automated Fuzzing & CI**:
   - `tests/fuzz-security.test.ts` runs `fast-check` property-based fuzzing across allowlist guards, error redaction, bilingual search, and malformed `<tool_call>` payloads.
-  - `.github/workflows/ci-quality-security.yml`, `codeql.yml`, and `scorecard.yml` enforce full commit-SHA pinning, `permissions: {}`, `harden-runner`, `npm ci`, TruffleHog, Trivy SARIF, CodeQL SAST, and OpenSSF Scorecard.
+  - `.github/workflows/ci-quality-security.yml`, `codeql.yml`, `scorecard.yml`, and `security-policy-sbom.yml` enforce full commit-SHA pinning, `permissions: {}`, `harden-runner`, `npm ci`, CycloneDX SBOM generation, TruffleHog, Trivy SARIF, CodeQL SAST, and OpenSSF Scorecard.
 - See [`SECURITY.md`](./SECURITY.md) for responsible disclosure contact and timelines.
+
+---
+
+## 🤝 Contributing, Code of Conduct & Issue Templates
+
+We welcome contributions aligned with the local-first, zero-API-key mission of SakThai:
+
+| Document | Purpose |
+| :--- | :--- |
+| [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) | Contributor Covenant v2.1 standards grounded in the House of Sak Cycle |
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Local setup, coding invariants, testing commands & PR workflow |
+| [`SECURITY.md`](./SECURITY.md) | Private vulnerability disclosure, SLA & runtime hardening architecture |
+| [`SUPPORT.md`](./SUPPORT.md) | Troubleshooting local `node-llama-cpp` setup & RAM guidance |
+| [`.github/ISSUE_TEMPLATE/`](./.github/ISSUE_TEMPLATE) | Structured YAML forms for Bugs, Features, Model Benchmarks & Docs (blank issues disabled) |
+| [`.github/PULL_REQUEST_TEMPLATE.md`](./.github/PULL_REQUEST_TEMPLATE.md) | Pre-merge verification, zero-key & security checklist |
 
 ---
 
@@ -268,32 +298,42 @@ npm run audit:security
 │   ├── CODEOWNERS
 │   ├── PULL_REQUEST_TEMPLATE.md
 │   ├── dependabot.yml
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── config.yml                  # Disables blank issues & links private security advisories
+│   │   ├── bug_report.yml              # Structured bug report form
+│   │   ├── feature_request.yml         # Local-first feature proposal form
+│   │   ├── model_benchmark_report.yml  # SakThai GGUF speed/VRAM & regression diff report
+│   │   └── documentation.yml           # Docs, Mermaid & localization improvement form
 │   └── workflows/
-│       ├── ci-quality-security.yml   # Pinned npm ci, lint, test, fuzz, build, TruffleHog, Trivy
-│       ├── codeql.yml                # CodeQL JS/TS SAST (security-extended)
-│       └── scorecard.yml             # OpenSSF Scorecard supply-chain analysis
+│       ├── ci-quality-security.yml     # Pinned npm ci, lint, test, fuzz, build, TruffleHog, Trivy
+│       ├── codeql.yml                  # CodeQL JS/TS SAST (security-extended)
+│       ├── scorecard.yml               # OpenSSF Scorecard supply-chain analysis
+│       └── security-policy-sbom.yml    # SHA-pinning policy gate & CycloneDX SBOM generator
 ├── server/
 │   └── pipelines/
-│       ├── hubSource.ts              # Cached Hugging Face Hub v2 client & normalizer
-│       ├── sakthaiCatalog.ts         # Verified Nanthasit/sakthai-* GGUF allowlist
-│       ├── sakthaiRuntime.ts         # node-llama-cpp engine, atomic downloader & queue
-│       └── sakthaiTasks.ts           # Local SakThai inference, SSE logger & evaluators
+│       ├── hubSource.ts                # Cached Hugging Face Hub v2 client & normalizer
+│       ├── sakthaiCatalog.ts           # Verified Nanthasit/sakthai-* GGUF allowlist
+│       ├── sakthaiRuntime.ts           # node-llama-cpp engine, atomic downloader & queue
+│       └── sakthaiTasks.ts             # Local SakThai inference, SSE logger & evaluators
 ├── src/
-│   ├── assets/images/                # Generated obsidian metallic studio visuals
-│   ├── services/studioApi.ts         # Typed v2 REST + SSE streaming API client
-│   ├── types/studio.ts               # Shared TypeScript interfaces
+│   ├── assets/images/                  # Generated obsidian metallic studio visuals
+│   ├── services/studioApi.ts           # Typed v2 REST + SSE streaming API client
+│   ├── types/studio.ts                 # Shared TypeScript interfaces
 │   └── app/
-│       ├── app.component.ts          # 3-zone header, metallic audio toggle & share link
+│       ├── app.component.ts            # 3-zone header, tour trigger, metallic audio toggle
 │       ├── services/
 │       │   ├── studio-api.service.ts     # Angular signal store for runtime & API calls
 │       │   └── metallic-audio.service.ts # Web Audio API synthesized metallic feedback engine
 │       └── components/
-│           ├── sakthai-chat.component.ts           # Streaming chat & Sak Cycle landing hero
+│           ├── welcome-tour-modal.component.ts     # First-visit tour, instant sim & GGUF pull
+│           ├── sakthai-chat.component.ts           # Streaming chat, Dual Arena & Journal tabs
+│           ├── sakthai-arena.component.ts          # Side-by-side GGUF speed & VRAM comparator
+│           ├── sak-cycle-journal.component.ts      # 6-stage tagged developer journal
 │           ├── sak-cycle-flow.component.ts         # Interactive 6-stage orbital flow & inspector
 │           ├── sakthai-size-matrix.component.ts    # Sortable GGUF size vs. speed & accuracy matrix
-│           ├── sakthai-engine.component.ts         # Local GGUF download & RAM manager
+│           ├── sakthai-engine.component.ts         # Local GGUF download & Host RAM Fit Advisor
 │           ├── house-of-sak-workbench.component.ts # 6-agent benchmark, Sak Cycle strip & frontier
-│           ├── benchmark-terminal.component.ts     # Real-time SSE execution log viewer
+│           ├── benchmark-terminal.component.ts     # Live SSE logs & pass-fail regression diffing
 │           ├── latency-sparkline.component.ts      # Interactive historical SVG sparklines
 │           ├── repositories.component.ts           # Live Hugging Face Hub catalog & search
 │           ├── model-benchmark.component.ts        # Model cohort & head-to-head specs
@@ -302,12 +342,17 @@ npm run audit:security
 │           ├── deep-reasoner.component.ts          # Local SakThai Qwen2.5/LoRA reasoner
 │           └── layer-studio.component.ts           # Local SakThai editable layered SVG studio
 ├── tests/
-│   ├── formatters.test.ts            # Unit tests for UI/telemetry formatters
-│   ├── fuzz-security.test.ts         # fast-check property-based security fuzz suite
-│   └── server-security.test.ts       # API security, rate-limit, SSE & zero-key hygiene tests
-├── server.ts                         # Express full-stack server with layered rate limiting
-├── LICENSE                           # MIT License
-└── SECURITY.md                       # Coordinated vulnerability disclosure policy
+│   ├── api-routes-coverage.test.ts     # End-to-end Express v2/v1 route & input-type safety tests
+│   ├── formatters.test.ts              # Unit tests for UI/telemetry formatters
+│   ├── fuzz-security.test.ts           # fast-check property-based security fuzz suite
+│   ├── hub-and-pipelines.test.ts       # Deterministic HF Hub, catalog, runtime & scoring tests
+│   └── server-security.test.ts         # API security, headers, governance & zero-key tests
+├── server.ts                           # Hardened Express full-stack server
+├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (House of Sak)
+├── CONTRIBUTING.md                     # Contributor & security engineering guide
+├── SUPPORT.md                          # Community & local runtime support guide
+├── LICENSE                             # MIT License
+└── SECURITY.md                         # Coordinated vulnerability disclosure policy
 ```
 
 ---

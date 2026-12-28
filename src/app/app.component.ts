@@ -10,7 +10,10 @@ import { LayerStudioComponent } from "./components/layer-studio.component";
 import { DocAnalyzerComponent } from "./components/doc-analyzer.component";
 import { RubricJudgeComponent } from "./components/rubric-judge.component";
 import { DeepReasonerComponent } from "./components/deep-reasoner.component";
+import { WelcomeTourModalComponent } from "./components/welcome-tour-modal.component";
 import type { HfProfileData, StudioTab } from "../types/studio";
+
+const WELCOME_TOUR_KEY = "sakthai_welcome_tour_modal_v1";
 
 type ToolSubTab = "documents" | "decisions" | "reasoning" | "layers";
 
@@ -42,6 +45,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
     DocAnalyzerComponent,
     RubricJudgeComponent,
     DeepReasonerComponent,
+    WelcomeTourModalComponent,
   ],
   template: `
     <div class="min-h-screen flex flex-col text-[#ECECEF]">
@@ -93,8 +97,19 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             }
           </nav>
 
-          <!-- Zone 3: Metallic Audio Toggle & Primary SakThai Engine Action -->
-          <div class="flex items-center gap-2.5 shrink-0">
+          <!-- Zone 3: Guided Tour, Metallic Audio Toggle & Primary SakThai Engine Action -->
+          <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-sound="tab"
+              (click)="openWelcomeTour()"
+              title="Open Guided Welcome Tour & Instant Benchmark"
+              class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-lg bg-[#101014] border border-[#2C2C34] text-[11px] font-mono text-[#C0C2C9] hover:text-[var(--accent-bright)] hover:border-[var(--accent)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span class="hidden sm:inline">Tour</span>
+              <span class="sm:hidden" aria-hidden="true">?</span>
+            </button>
+
             <button
               type="button"
               data-sound="silent"
@@ -159,7 +174,10 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
       <!-- Main Workspace -->
       <main class="flex-1 max-w-[1320px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10">
         @if (activeTab() === 'chat') {
-          <app-sakthai-chat (openTab)="navigateTo($event)"></app-sakthai-chat>
+          <app-sakthai-chat
+            (openTab)="navigateTo($event)"
+            (openTour)="openWelcomeTour()"
+          ></app-sakthai-chat>
         }
 
         @if (activeTab() === 'engine') {
@@ -276,6 +294,13 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
           </div>
         </div>
       </footer>
+
+      <!-- Guided First-Visit Welcome Tour Modal -->
+      <app-welcome-tour-modal
+        [open]="tourOpen()"
+        (closed)="closeWelcomeTour()"
+        (navigate)="navigateTo($event)"
+      ></app-welcome-tour-modal>
     </div>
   `,
 })
@@ -302,6 +327,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly decisionHandoff = signal<{ title: string; content: string } | null>(null);
   readonly reasonHandoff = signal<{ title: string; content: string } | null>(null);
   readonly visitLinkCopied = signal(false);
+  readonly tourOpen = signal<boolean>(this.readInitialTourOpen());
 
   readonly engineActionLabel = computed(() => {
     const active = this.api.activeSakthaiModel();
@@ -323,6 +349,27 @@ export class AppComponent implements OnInit, OnDestroy {
 
   encodedAuthor(): string {
     return encodeURIComponent(this.authorHandle());
+  }
+
+  private readInitialTourOpen(): boolean {
+    try {
+      return localStorage.getItem(WELCOME_TOUR_KEY) !== "seen";
+    } catch {
+      return false;
+    }
+  }
+
+  openWelcomeTour(): void {
+    this.tourOpen.set(true);
+  }
+
+  closeWelcomeTour(): void {
+    this.tourOpen.set(false);
+    try {
+      localStorage.setItem(WELCOME_TOUR_KEY, "seen");
+    } catch {
+      // Ignore storage restrictions
+    }
   }
 
   async copyVisitLink(): Promise<void> {

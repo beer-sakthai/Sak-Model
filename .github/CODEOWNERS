@@ -1,2 +1,11 @@
-# Default code owner for pull request reviews
+# Default code owner for all repository changes
 * @Nanthasit
+
+# Explicit security-critical path ownership
+/.github/ @Nanthasit
+/SECURITY.md @Nanthasit
+/CODE_OF_CONDUCT.md @Nanthasit
+/CONTRIBUTING.md @Nanthasit
+/server.ts @Nanthasit
+/server/ @Nanthasit
+/tests/ @Nanthasit

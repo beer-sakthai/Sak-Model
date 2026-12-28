@@ -46,8 +46,8 @@ jobs:
       - name: TypeScript typecheck & lint
         run: npm run lint
 
-      - name: Run automated unit and API security tests
-        run: npm test
+      - name: Run automated unit, API security & fuzz tests with V8 coverage
+        run: npm run test:coverage
 
       - name: Build production bundle
         run: npm run build
@@ -78,6 +78,11 @@ jobs:
 
           HEADERS=$(curl -fsSI http://127.0.0.1:3199/api/v2/health)
           echo "$HEADERS" | grep -qi "x-content-type-options: nosniff"
+          echo "$HEADERS" | grep -qi "x-dns-prefetch-control: off"
+          echo "$HEADERS" | grep -qi "x-permitted-cross-domain-policies: none"
+          echo "$HEADERS" | grep -qi "cross-origin-resource-policy: same-origin"
+          echo "$HEADERS" | grep -qi "cache-control: no-store"
+          echo "$HEADERS" | grep -qi "content-security-policy: default-src 'none'"
           if echo "$HEADERS" | grep -qi "x-powered-by:"; then
             echo "::error::X-Powered-By header must be disabled!"
             exit 1

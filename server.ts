@@ -133,8 +133,11 @@ async function handleHubCompare(req: Request, res: Response, isV2: boolean) {
 
   const capped = models.slice(0, 8);
   for (const item of capped) {
-    if (!item?.id || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(item.id.trim())) {
-      res.status(400).json({ error: `Invalid Hugging Face model ID: "${item?.id ?? ""}".` });
+    if (
+      typeof item?.id !== "string" ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(item.id.trim())
+    ) {
+      res.status(400).json({ error: `Invalid Hugging Face model ID: "${String(item?.id ?? "")}".` });
       return;
     }
   }
@@ -165,7 +168,7 @@ async function handleSemanticSearch(req: Request, res: Response, isV2: boolean) 
       res.status(400).json({ error: "Provide at least one repository or item to rank." });
       return;
     }
-    if (!query?.trim()) {
+    if (typeof query !== "string" || !query.trim()) {
       res.status(400).json({ error: "Provide a search query to rank repositories." });
       return;
     }
@@ -191,7 +194,7 @@ async function handleGenerateLayers(req: Request, res: Response, isV2: boolean) 
       aspectRatio?: string;
     };
 
-    if (!prompt?.trim()) {
+    if (typeof prompt !== "string" || !prompt.trim()) {
       res.status(400).json({ error: "Enter a diagram or architecture prompt first." });
       return;
     }
@@ -254,11 +257,11 @@ async function handleEvaluateDecisions(req: Request, res: Response, isV2: boolea
       questions?: Record<string, unknown>;
     };
 
-    if (!inputText?.trim()) {
+    if (typeof inputText !== "string" || !inputText.trim()) {
       res.status(400).json({ error: "Provide text input for SakThai rubric evaluation." });
       return;
     }
-    if (!questions || Object.keys(questions).length === 0) {
+    if (!questions || typeof questions !== "object" || Array.isArray(questions) || Object.keys(questions).length === 0) {
       res.status(400).json({ error: "Provide at least one decision question." });
       return;
     }
@@ -288,7 +291,7 @@ async function handleEvaluateDecisions(req: Request, res: Response, isV2: boolea
 async function handleDeepReasoning(req: Request, res: Response, isV2: boolean) {
   try {
     const { prompt, context } = req.body as { prompt?: string; context?: string };
-    if (!prompt?.trim()) {
+    if (typeof prompt !== "string" || !prompt.trim()) {
       res.status(400).json({ error: "Enter a complex engineering or research question." });
       return;
     }
@@ -351,7 +354,14 @@ async function handleBenchmarkHeadToHead(req: Request, res: Response, isV2: bool
       baselineOutput?: string;
     };
 
-    if (!prompt?.trim() || !sakthaiOutput?.trim() || !baselineOutput?.trim()) {
+    if (
+      typeof prompt !== "string" ||
+      !prompt.trim() ||
+      typeof sakthaiOutput !== "string" ||
+      !sakthaiOutput.trim() ||
+      typeof baselineOutput !== "string" ||
+      !baselineOutput.trim()
+    ) {
       res.status(400).json({
         error: "Provide the test prompt, a SakThai output, and a baseline open-weight output.",
       });
@@ -405,13 +415,16 @@ function validateHouseOfSakPayload(body: HouseOfSakRequestBody): string | null {
   const validAgents = new Set(["dream", "hope", "care", "joy", "trust", "growth"]);
   for (const tc of testCases.slice(0, 12)) {
     if (
-      !tc?.id ||
+      typeof tc?.id !== "string" ||
+      !tc.id.trim() ||
       !validAgents.has(tc.agent) ||
-      !tc.prompt?.trim() ||
-      (!executeLiveSakthai && !tc.sakthaiResponse?.trim()) ||
-      !tc.baselineResponse?.trim()
+      typeof tc.prompt !== "string" ||
+      !tc.prompt.trim() ||
+      (!executeLiveSakthai && (typeof tc.sakthaiResponse !== "string" || !tc.sakthaiResponse.trim())) ||
+      typeof tc.baselineResponse !== "string" ||
+      !tc.baselineResponse.trim()
     ) {
-      return `Test case "${tc?.id ?? "unknown"}" is missing agent, prompt, or candidate responses.`;
+      return `Test case "${String(tc?.id ?? "unknown")}" is missing agent, prompt, or candidate responses.`;
     }
   }
   return null;
@@ -455,7 +468,11 @@ async function handleHouseOfSakBenchmarkStream(req: Request, res: Response) {
   res.flushHeaders?.();
 
   const controller = new AbortController();
-  req.on("close", () => controller.abort());
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  });
 
   const sendEvent = (event: string, payload: unknown) => {
     if (!res.writableEnded) {
@@ -482,17 +499,42 @@ async function handleHouseOfSakBenchmarkStream(req: Request, res: Response) {
   }
 }
 
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function sanitizeJsonPayload(value: unknown, depth = 0): unknown {
+  if (depth > 20 || value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeJsonPayload(item, depth + 1));
+  }
+  const clean: Record<string, unknown> = Object.create(null);
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(key)) continue;
+    clean[key] = sanitizeJsonPayload(entry, depth + 1);
+  }
+  return Object.assign({}, clean);
+}
+
 export async function createApp(options: { serveFrontend?: boolean } = {}) {
   const { serveFrontend = true } = options;
   const app = express();
 
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    );
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+    res.setHeader("X-DNS-Prefetch-Control", "off");
+    res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+    if (isProd || req.secure) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
 
@@ -520,7 +562,15 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
   });
 
   app.use(express.json({ limit: "30mb" }));
-  app.use("/api", apiRateLimiter);
+  app.use("/api", apiRateLimiter, (req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader("Cache-Control", "no-store");
+    if (req.body && typeof req.body === "object") {
+      req.body = sanitizeJsonPayload(req.body);
+    }
+    next();
+  });
 
   // Healthcheck routes (zero secrets or credentials exposed)
   app.get("/api/v2/health", (_req, res) => {
@@ -614,7 +664,7 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
         maxTokens?: number;
       };
 
-      if (!message?.trim()) {
+      if (typeof message !== "string" || !message.trim()) {
         res.status(400).json({ error: "Enter a message to send to your local SakThai model." });
         return;
       }
@@ -644,7 +694,7 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
       maxTokens?: number;
     };
 
-    if (!message?.trim()) {
+    if (typeof message !== "string" || !message.trim()) {
       res.status(400).json({ error: "Enter a message to stream from SakThai." });
       return;
     }
@@ -655,7 +705,11 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
     res.flushHeaders?.();
 
     const controller = new AbortController();
-    req.on("close", () => controller.abort());
+    res.on("close", () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    });
 
     const sendEvent = (event: string, payload: unknown) => {
       if (!res.writableEnded) {

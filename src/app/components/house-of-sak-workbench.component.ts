@@ -372,8 +372,10 @@ I also recommend reading the llama.cpp README for imatrix flags.`,
             [logs]="terminalLogs()"
             [streaming]="running()"
             [activeModel]="shortModel(sakthaiModel)"
+            [savedRuns]="history()"
             (clearLogs)="terminalLogs.set([])"
             (stopStream)="stopSuite()"
+            (requestRun)="runSuite()"
           ></app-benchmark-terminal>
         }
         <!-- Collapsible Test Case & Local Latency Editor -->

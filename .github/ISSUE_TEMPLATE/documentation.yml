@@ -1,0 +1,40 @@
+name: Documentation & Translation Improvement
+description: Suggest updates to README Mermaid diagrams, Thai/English guides, or contributor documentation
+title: "[Docs]: "
+labels: ["documentation", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help improve documentation clarity across **SakThai · Nanthasit Hub Studio** (English & Thai).
+
+  - type: dropdown
+    id: doc_target
+    attributes:
+      label: Target Document
+      options:
+        - README.md & Mermaid Diagrams
+        - CONTRIBUTING.md
+        - SECURITY.md
+        - CODE_OF_CONDUCT.md
+        - SUPPORT.md
+        - API / Model Engine Documentation
+        - Thai / English Localization Copy
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: What should be improved or clarified?
+      placeholder: Point out unclear steps, missing examples, or diagram updates...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: coc
+    attributes:
+      label: Community Agreement
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

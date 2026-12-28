@@ -1,0 +1,156 @@
+name: High-Security Policy, Governance & SBOM Gate
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-policy-sbom-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+
+jobs:
+  workflow-and-governance-audit:
+    name: High-Security Workflow & Repo Governance Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify required GitHub community and security files
+        run: |
+          REQUIRED_FILES=(
+            "CODE_OF_CONDUCT.md"
+            "CONTRIBUTING.md"
+            "SECURITY.md"
+            "SUPPORT.md"
+            "LICENSE"
+            ".github/CODEOWNERS"
+            ".github/PULL_REQUEST_TEMPLATE.md"
+            ".github/dependabot.yml"
+            ".github/ISSUE_TEMPLATE/config.yml"
+            ".github/ISSUE_TEMPLATE/bug_report.yml"
+            ".github/ISSUE_TEMPLATE/feature_request.yml"
+            ".github/ISSUE_TEMPLATE/model_benchmark_report.yml"
+            ".github/ISSUE_TEMPLATE/documentation.yml"
+          )
+          for f in "${REQUIRED_FILES[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required governance/security file: $f"
+              exit 1
+            fi
+          done
+          echo "All required GitHub governance and security files verified."
+
+      - name: Enforce GitHub Actions supply-chain hardening invariants
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const wfDir = path.resolve(".github/workflows");
+            const files = fs.readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f));
+            if (files.length === 0) throw new Error("No workflows found");
+
+            const unsafeExpr = /\$\{\{\s*github\.event\.(issue|pull_request|comment|discussion|head_commit)\.(title|body|message)/;
+
+            for (const file of files) {
+              const full = path.join(wfDir, file);
+              const content = fs.readFileSync(full, "utf8");
+
+              if (!/^permissions:\s*\{\s*\}\s*$/m.test(content)) {
+                throw new Error(`${file}: missing top-level "permissions: {}"`);
+              }
+              if (unsafeExpr.test(content)) {
+                throw new Error(`${file}: unsafe untrusted event expression interpolation detected`);
+              }
+
+              const usesMatches = [...content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)];
+              for (const match of usesMatches) {
+                const ref = match[1].trim();
+                if (ref.startsWith("./")) continue;
+                if (!/@[0-9a-f]{40}$/.test(ref)) {
+                  throw new Error(`${file}: action "${ref}" must be pinned to a full 40-char commit SHA`);
+                }
+              }
+
+              const checkoutCount = (content.match(/uses:\s*actions\/checkout@/g) || []).length;
+              const persistFalseCount = (content.match(/persist-credentials:\s*false/g) || []).length;
+              if (checkoutCount > persistFalseCount) {
+                throw new Error(`${file}: every actions/checkout step must set persist-credentials: false`);
+              }
+            }
+            console.log(`Verified ${files.length} hardened workflow files.`);
+          '
+
+      - name: Static check for unsafe dynamic execution and forbidden cloud keys
+        run: |
+          if grep -rnE '\b(eval\s*\(|new\s+Function\s*\(|child_process)\b' src server server.ts; then
+            echo "::error::Unsafe dynamic execution or shell invocation detected in source!"
+            exit 1
+          fi
+          if grep -rnEI '(GEMINI_API_KEY|VITE_.*API_KEY|@google/genai)' src server server.ts package.json; then
+            echo "::error::Forbidden external API key or cloud SDK detected!"
+            exit 1
+          fi
+          echo "Static source hygiene check passed."
+
+  sbom-generation:
+    name: Generate CycloneDX Production SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install lockfile dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Generate CycloneDX SBOM (production dependencies)
+        run: |
+          npm sbom --sbom-format=cyclonedx --omit=dev > sbom.cdx.json
+          node -e '
+            const sbom = JSON.parse(require("node:fs").readFileSync("sbom.cdx.json", "utf8"));
+            if (sbom.bomFormat !== "CycloneDX") throw new Error("Invalid CycloneDX SBOM format");
+            console.log("Generated CycloneDX SBOM with", (sbom.components || []).length, "components.");
+          '
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sakthai-cyclonedx-sbom
+          path: sbom.cdx.json
+          retention-days: 30

@@ -1,0 +1,97 @@
+name: Bug Report
+description: Report a bug in SakThai Hub Studio UI, local GGUF engine, Agent Bench, or Express API
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug!
+        **Security Reminder:** If this issue is a security vulnerability, please **do not** submit a public issue — report it privately via `SECURITY.md` or GitHub Security Advisories.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Studio Area
+      description: Which part of SakThai Hub Studio is affected?
+      options:
+        - SakThai Chat & Sak Cycle Flow
+        - Dual GGUF Arena
+        - Sak Cycle Journal
+        - Model Engine & Host RAM Advisor
+        - House of Sak Agent Bench & Regression Diff Terminal
+        - Repositories & Hugging Face Hub Explorer
+        - Studio Tools (Doc Analyzer / Rubric Judge / Deep Reasoner / Diagram Studio)
+        - Express Server / SSE Streaming / Security Middleware
+        - Welcome Tour Modal & Metallic Audio
+    validations:
+      required: true
+
+  - type: dropdown
+    id: model
+    attributes:
+      label: Active SakThai GGUF Checkpoint (if applicable)
+      options:
+        - None / Not downloaded yet
+        - Nanthasit/sakthai-context-0.5b-merged-v9-GGUF (Q4_K_M)
+        - Nanthasit/sakthai-context-0.5b-merged-v9-GGUF (Q8_0)
+        - Nanthasit/sakthai-context-1.5b-GGUF
+        - Nanthasit/sakthai-context-3b-GGUF
+        - Nanthasit/sakthai-context-7b-GGUF
+        - Other official Nanthasit/sakthai-* checkpoint
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Provide a clear and concise description of the unexpected behavior.
+      placeholder: Describe the issue and what you expected to happen instead...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps so maintainers can reproduce the issue reliably.
+      value: |
+        1. Start studio with `npm run dev`
+        2. Navigate to '...'
+        3. Click on '...'
+        4. Observe error '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment Details
+      description: OS, Node.js version, browser, and available RAM/GPU (never paste tokens or secrets).
+      placeholder: |
+        - OS: macOS 15 / Ubuntu 24.04 / Windows 11
+        - Node.js: v22.x
+        - Browser: Chrome / Firefox / Safari
+        - Host RAM: 16 GB
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Terminal Output
+      description: Paste any sanitized browser console or Express server logs (remove any personal paths or credentials).
+      render: shell
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I have confirmed this is not a security vulnerability (security issues belong in Private Advisories).
+          required: true
+        - label: I have removed any personal data, local paths, or sensitive values from the logs above.
+          required: true
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

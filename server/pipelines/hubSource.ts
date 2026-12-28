@@ -92,6 +92,12 @@ const profileCache = new Map<string, CacheEntry<HubProfilePayload>>();
 const compareCache = new Map<string, CacheEntry<ModelComparisonSpecPayload>>();
 const readmeCache = new Map<string, CacheEntry<HubReadmePayload>>();
 
+export function clearHubCaches(): void {
+  profileCache.clear();
+  compareCache.clear();
+  readmeCache.clear();
+}
+
 const HUB_USER_AGENT = "SakThaiHubStudio/2.0";
 
 interface HfRawRepo {
@@ -301,8 +307,10 @@ export async function fetchHubProfileV2(
   const datasets = (datasetsRaw ?? []).map((r) => normalizeHfRepo(r, "dataset"));
   const spaces = (spacesRaw ?? []).map((r) => normalizeHfRepo(r, "space"));
   const allRepos = [...models, ...datasets, ...spaces].sort((a, b) => {
-    const timeA = a.lastModified ? Date.parse(a.lastModified) : 0;
-    const timeB = b.lastModified ? Date.parse(b.lastModified) : 0;
+    const parsedA = a.lastModified ? Date.parse(a.lastModified) : 0;
+    const parsedB = b.lastModified ? Date.parse(b.lastModified) : 0;
+    const timeA = Number.isFinite(parsedA) ? parsedA : 0;
+    const timeB = Number.isFinite(parsedB) ? parsedB : 0;
     return timeB - timeA;
   });
 
