@@ -24,7 +24,7 @@
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@tailwindcss/vite": "^4.3.3",
-    "@types/dompurify": "^3.0.5",
+    "@types/dompurify": "^3.2.0",
     "@types/multer": "^2.3.0",
     "dompurify": "^3.5.2",
     "dotenv": "^17.2.3",
