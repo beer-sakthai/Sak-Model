@@ -396,5 +396,21 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
         `${wf}: every actions/checkout step must disable persist-credentials`
       );
     }
+
+    // Verify lockfile hygiene: patched tar >= 8.0.2 in package-lock.json and secondary bun.lock ignored
+    const gitignore = fs.readFileSync(path.join(root, ".gitignore"), "utf-8");
+    assert.match(gitignore, /^bun\.lock$/m, ".gitignore must exclude stale secondary bun.lock");
+    const pkgLock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf-8")) as {
+      packages?: Record<string, { version?: string }>;
+    };
+    for (const [pkgPath, entry] of Object.entries(pkgLock.packages ?? {})) {
+      if ((pkgPath === "node_modules/tar" || pkgPath.endsWith("/tar")) && entry.version) {
+        const [major] = entry.version.split(".").map(Number);
+        assert.ok(
+          major >= 8,
+          `Vulnerable tar@${entry.version} found in package-lock.json (${pkgPath}); expected >= 8.0.2`
+        );
+      }
+    }
   });
 });

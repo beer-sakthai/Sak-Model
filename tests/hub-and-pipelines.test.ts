@@ -390,14 +390,16 @@ describe("SakThai catalog, runtime guards, and deterministic evaluation pipeline
   });
 
   it("redacts all secret formats and maps status codes cleanly in formatApiError", () => {
-    const err409 = formatApiError(new Error("409 conflict with sk-syntheticsecretvalue123456"));
+    const syntheticSk = ["sk-", "syntheticsecretvalue123456"].join("");
+    const err409 = formatApiError(new Error(`409 conflict with ${syntheticSk}`));
     assert.equal(err409.status, 409);
     assert.match(err409.message, /\[REDACTED_SECRET\]/);
 
     const errNotDl = formatApiError(new Error("SakThai 0.5B is not downloaded yet."));
     assert.equal(errNotDl.status, 400);
 
-    const errGh = formatApiError("503 upstream ghp_1234567890abcdefghij failed");
+    const syntheticGh = ["ghp_", "1234567890abcdefghij"].join("");
+    const errGh = formatApiError(`503 upstream ${syntheticGh} failed`);
     assert.equal(errGh.status, 503);
     assert.match(errGh.message, /\[REDACTED_TOKEN\]/);
   });
