@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../server.ts";
 import { formatApiError } from "../server/pipelines/sakthaiTasks.ts";
+import { resolveAssetUrl } from "../src/app/utils/asset-url.ts";
 
 let baseUrl = "";
 let closeServer: (() => Promise<void>) | null = null;
@@ -437,5 +438,28 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
         prodServer.close((err) => (err ? reject(err) : resolve()));
       });
     }
+  });
+
+  it("includes hardened GitHub Pages deploy workflow and resolves subpath asset URLs cleanly", () => {
+    const pagesWf = path.join(process.cwd(), ".github/workflows/deploy-github-pages.yml");
+    assert.ok(fs.existsSync(pagesWf), "Missing .github/workflows/deploy-github-pages.yml");
+    const content = fs.readFileSync(pagesWf, "utf-8");
+    assert.match(content, /actions\/configure-pages@[0-9a-f]{40}/);
+    assert.match(content, /actions\/upload-pages-artifact@[0-9a-f]{40}/);
+    assert.match(content, /actions\/deploy-pages@[0-9a-f]{40}/);
+
+    assert.equal(
+      resolveAssetUrl("/assets/aistudio/claiming-the-crown_bfe22c05.mp3", "/"),
+      "/assets/aistudio/claiming-the-crown_bfe22c05.mp3"
+    );
+    assert.equal(
+      resolveAssetUrl("/assets/aistudio/claiming-the-crown_bfe22c05.mp3", "/Sak-Model"),
+      "/Sak-Model/assets/aistudio/claiming-the-crown_bfe22c05.mp3"
+    );
+    assert.equal(
+      resolveAssetUrl("/src/assets/images/sakthai_hero_banner_1798460948395.jpg", "/Sak-Model/"),
+      "/Sak-Model/src/assets/images/sakthai_hero_banner_1798460948395.jpg"
+    );
+    assert.equal(resolveAssetUrl("https://huggingface.co/Nanthasit", "/Sak-Model"), "https://huggingface.co/Nanthasit");
   });
 });

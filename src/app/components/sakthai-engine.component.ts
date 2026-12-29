@@ -3,6 +3,7 @@ import { Component, EventEmitter, OnInit, Output, computed, inject, signal } fro
 import { StudioApiService } from "../services/studio-api.service";
 import { MetallicAudioService } from "../services/metallic-audio.service";
 import { formatBytes } from "../utils/formatters";
+import { resolveAssetUrl } from "../utils/asset-url";
 import { SakthaiSizeMatrixComponent } from "./sakthai-size-matrix.component";
 import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
@@ -60,7 +61,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
           <div class="lg:col-span-5 relative min-h-[190px] sm:min-h-[220px] border-t lg:border-t-0 lg:border-l border-[#26262C] bg-[#070708]">
             <img
-              src="/src/assets/images/sakthai_architecture_visual_1798460946397.jpg"
+              [src]="architectureImgSrc"
               alt="SakThai local llama.cpp engine architecture visual in gold, silver, and copper"
               class="w-full h-full object-cover opacity-85"
             />
@@ -424,6 +425,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 export class SakthaiEngineComponent implements OnInit {
   readonly api = inject(StudioApiService);
   private readonly audio = inject(MetallicAudioService);
+  readonly architectureImgSrc = resolveAssetUrl("/src/assets/images/sakthai_architecture_visual_1798460946397.jpg");
   @Output() openTab = new EventEmitter<StudioTab>();
 
   readonly activeFilter = signal<"all" | "downloaded" | "edge" | "flagship">("all");

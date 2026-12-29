@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { MarkdownPipe } from "../utils/markdown.pipe";
 import { formatBytes } from "../utils/formatters";
+import { resolveAssetUrl } from "../utils/asset-url";
 import {
   SAK_CYCLE_STAGES,
   type SakCycleStageDetail,
@@ -175,7 +176,7 @@ const STARTER_PROMPTS = [
           <!-- Framed Metallic Visual Showcase -->
           <div class="lg:col-span-5 relative min-h-[210px] sm:min-h-[250px] border-t lg:border-t-0 lg:border-l border-[#26262C] bg-[#070708]">
             <img
-              src="/src/assets/images/sakthai_hero_banner_1798460948395.jpg"
+              [src]="heroBannerSrc"
               alt="SakThai House of Sak six orbital rings forged in gold, silver, and copper on dark obsidian"
               class="w-full h-full object-cover opacity-90"
             />
@@ -503,6 +504,7 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
 
   readonly personas = PERSONAS;
   readonly starterPrompts = STARTER_PROMPTS;
+  readonly heroBannerSrc = resolveAssetUrl("/src/assets/images/sakthai_hero_banner_1798460948395.jpg");
   readonly formatBytes = formatBytes;
 
   readonly atelierMode = signal<"chat" | "arena" | "journal">("chat");

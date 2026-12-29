@@ -4,6 +4,7 @@ import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { MarkdownPipe } from "../utils/markdown.pipe";
 import { formatDate, formatNumber } from "../utils/formatters";
+import { resolveAssetUrl } from "../utils/asset-url";
 import { ModelBenchmarkComponent } from "./model-benchmark.component";
 import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } from "../../types/studio";
 
@@ -59,7 +60,7 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
 
           <div class="lg:col-span-5 relative min-h-[220px] sm:min-h-[260px] border-t lg:border-t-0 lg:border-l border-[#26262C]">
             <img
-              src="/src/assets/images/sakthai_royal_crest_1798335596796.jpg"
+              [src]="royalCrestSrc"
               alt="SakThai gilded obsidian emblem"
               class="w-full h-full object-cover"
             />
@@ -496,6 +497,7 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
 })
 export class RepositoriesComponent implements OnChanges {
   private readonly api = inject(StudioApiService);
+  readonly royalCrestSrc = resolveAssetUrl("/src/assets/images/sakthai_royal_crest_1798335596796.jpg");
 
   @Input() hubData: HfProfileData | null = null;
   @Input() loading = false;

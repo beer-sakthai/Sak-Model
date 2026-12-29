@@ -5,6 +5,7 @@ import {
   getSakStageSoundProfile,
   type SakStageSoundProfile,
 } from "../utils/sak-ambient-synth";
+import { resolveAssetUrl } from "../utils/asset-url";
 import type { HouseOfSakAgentId } from "../../types/studio";
 
 export const BACKGROUND_MUSIC_SRC = "/assets/aistudio/claiming-the-crown_bfe22c05.mp3";
@@ -32,7 +33,7 @@ export class MetallicAudioService implements OnDestroy {
   readonly awaitingInteraction = signal<boolean>(false);
 
   readonly trackTitle = BACKGROUND_MUSIC_TITLE;
-  readonly trackSrc = BACKGROUND_MUSIC_SRC;
+  readonly trackSrc = resolveAssetUrl(BACKGROUND_MUSIC_SRC);
 
   ngOnDestroy(): void {
     this.removeUnlockListeners();
@@ -96,7 +97,7 @@ export class MetallicAudioService implements OnDestroy {
       return null;
     }
     if (!this.bgAudio) {
-      const audio = new Audio(BACKGROUND_MUSIC_SRC);
+      const audio = new Audio(resolveAssetUrl(BACKGROUND_MUSIC_SRC));
       audio.loop = true;
       audio.preload = "auto";
       audio.volume = clampAmbientVolume(this.ambientVolume());

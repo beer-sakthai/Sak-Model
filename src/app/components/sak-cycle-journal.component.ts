@@ -3,6 +3,7 @@ import { Component, EventEmitter, Input, OnDestroy, Output, computed, inject, si
 import { FormsModule } from "@angular/forms";
 import { MetallicAudioService } from "../services/metallic-audio.service";
 import { MarkdownPipe } from "../utils/markdown.pipe";
+import { resolveAssetUrl } from "../utils/asset-url";
 import {
   INTENSITY_LABELS,
   JOURNAL_STORAGE_KEY,
@@ -784,7 +785,7 @@ export class SakCycleJournalComponent implements OnDestroy {
   readonly presetTags = REFLECTION_PRESET_TAGS;
   readonly hexRings = HEX_RING_POLYGONS;
   readonly hexAxes = HEX_AXIS_POINTS;
-  readonly storyAssetPath = SAK_STORY_ASSET_PATH;
+  readonly storyAssetPath = resolveAssetUrl(SAK_STORY_ASSET_PATH);
 
   readonly activeStage = signal<HouseOfSakAgentId>("dream");
   readonly selectedEmotion = signal<string>(SAK_FAMILY_COMPANIONS[0].defaultEmotion);
@@ -913,7 +914,7 @@ export class SakCycleJournalComponent implements OnDestroy {
 
     this.storyLoading.set(true);
     try {
-      const res = await fetch(SAK_STORY_ASSET_PATH);
+      const res = await fetch(this.storyAssetPath);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const md = await res.text();
       this.storyMarkdown.set(md.trim() || FALLBACK_STORY_MARKDOWN);
