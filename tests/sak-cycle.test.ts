@@ -10,18 +10,33 @@ import {
   getTransitionMeta,
   sampleQuadraticBezier,
 } from "../src/app/utils/sak-cycle.ts";
+import { SAK_FAMILY_COMPANIONS } from "../src/app/utils/sak-journal.ts";
+import { SAK_STAGE_SOUND_PROFILES } from "../src/app/utils/sak-ambient-synth.ts";
 
 describe("Sak Cycle 6-stage state transition math and visualizer utilities", () => {
-  it("defines all 6 canonical Sak Cycle stages in exact order with 60-degree orbital geometry", () => {
+  it("defines all 6 canonical Sak Cycle stages in exact order with Sak Family companions and 60-degree orbital geometry", () => {
     assert.deepEqual(
       SAK_CYCLE_STAGES.map((s) => s.id),
       ["dream", "hope", "care", "joy", "trust", "growth"]
+    );
+    assert.deepEqual(
+      SAK_CYCLE_STAGES.map((s) => s.companion),
+      ["SakThai", "SakKing", "SakSit", "SakTan", "SakJules", "SakSee"]
+    );
+    assert.deepEqual(
+      SAK_CYCLE_STAGES.map((s) => s.companion),
+      SAK_FAMILY_COMPANIONS.map((c) => c.name)
+    );
+    assert.deepEqual(
+      SAK_CYCLE_STAGES.map((s) => s.id),
+      SAK_STAGE_SOUND_PROFILES.map((p) => p.id)
     );
     assert.deepEqual(
       SAK_CYCLE_STAGES.map((s) => s.angleDeg),
       [0, 60, 120, 180, 240, 300]
     );
     assert.equal(getSakStageById("trust").label, "Trust");
+    assert.equal(getSakStageById("trust").companion, "SakJules");
     assert.equal(getSakStageById("unknown").id, "dream");
   });
 

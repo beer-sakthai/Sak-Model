@@ -6,6 +6,7 @@ export interface SakCycleStageDetail {
   index: number;
   angleDeg: number;
   label: string;
+  companion: string;
   thai: string;
   subtitle: string;
   principle: string;
@@ -60,6 +61,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 0,
     angleDeg: 0,
     label: "Dream",
+    companion: "SakThai",
     thai: "ความฝัน",
     subtitle: "Vision Clarity & Long-Term Horizon",
     principle: "Every resilient system begins with an honest human intention worth building toward.",
@@ -80,6 +82,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 1,
     angleDeg: 60,
     label: "Hope",
+    companion: "SakKing",
     thai: "ความหวัง",
     subtitle: "Resilience & Calm Reframing",
     principle: "Setbacks and benchmark dips are diagnostic signals — never final verdicts.",
@@ -100,6 +103,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 2,
     angleDeg: 120,
     label: "Care",
+    companion: "SakSit",
     thai: "การดูแล",
     subtitle: "Burnout Recovery & Gentle Grounding",
     principle: "Protect the builder's mind and rhythm before chasing the next sprint.",
@@ -120,6 +124,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 3,
     angleDeg: 180,
     label: "Joy",
+    companion: "SakTan",
     thai: "ความสุข",
     subtitle: "Gratitude & Celebrated Progress",
     principle: "Honor shipped craft and small victories so momentum feels meaningful.",
@@ -140,6 +145,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 4,
     angleDeg: 240,
     label: "Trust",
+    companion: "SakJules",
     thai: "ความเชื่อใจ",
     subtitle: "Trustworthiness, Boundaries & Clarity",
     principle: "Reliability is built through transparent promises, zero hidden keys, and clear scope.",
@@ -160,6 +166,7 @@ export const SAK_CYCLE_STAGES: SakCycleStageDetail[] = [
     index: 5,
     angleDeg: 300,
     label: "Growth",
+    companion: "SakSee",
     thai: "การเติบโต",
     subtitle: "Measured Craft & Iterative Learning",
     principle: "Compound small, testable technical habits into enduring mastery.",

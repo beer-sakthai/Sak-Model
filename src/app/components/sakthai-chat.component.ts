@@ -22,12 +22,12 @@ interface PersonaOption {
 const PERSONAS: PersonaOption[] = [
   { id: "core", label: "SakThai Core", role: "Bilingual Thai/EN assistant" },
   { id: "tools", label: "Tool Caller", role: "Structured <tool_call> JSON" },
-  { id: "dream", label: "Dream", role: "Vision & long-term goals" },
-  { id: "hope", label: "Hope", role: "Resilience & reframing" },
-  { id: "care", label: "Care", role: "Burnout recovery & calm" },
-  { id: "joy", label: "Joy", role: "Gratitude & celebration" },
-  { id: "trust", label: "Trust", role: "Boundaries & clarity" },
-  { id: "growth", label: "Growth", role: "Skills & study plans" },
+  { id: "dream", label: "Dream · SakThai", role: "Vision & fresh starts" },
+  { id: "hope", label: "Hope · SakKing", role: "Building & healing" },
+  { id: "care", label: "Care · SakSit", role: "Support & connection" },
+  { id: "joy", label: "Joy · SakTan", role: "Gratitude & warmth" },
+  { id: "trust", label: "Trust · SakJules", role: "Careful verification" },
+  { id: "growth", label: "Growth · SakSee", role: "Learning from mistakes" },
 ];
 
 const STARTER_PROMPTS = [

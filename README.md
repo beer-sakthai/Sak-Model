@@ -14,8 +14,8 @@
   <img src="https://img.shields.io/badge/Theme-Gold%20%C2%B7%20Copper%20%C2%B7%20Silver%20%C2%B7%20Black-B87333?style=for-the-badge&labelColor=0B0B0D" alt="Unified Metallic Theme" />
   <img src="https://img.shields.io/badge/Frontend-Angular%2022%20%2B%20Tailwind%20v4-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Backend-Express%20%2B%20node--llama--cpp-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="Express and node-llama-cpp" />
-  <img src="https://img.shields.io/badge/Tests-46%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="46 Tests Passing" />
-  <img src="https://img.shields.io/badge/Coverage-78.7%25%20Lines%20%C2%B7%2086.8%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
+  <img src="https://img.shields.io/badge/Tests-54%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="54 Tests Passing" />
+  <img src="https://img.shields.io/badge/Coverage-80.6%25%20Lines%20%C2%B7%2088.4%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
   <img src="https://img.shields.io/badge/License-MIT-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="MIT License" />
 </p>
 
@@ -29,12 +29,12 @@
 | :--- | :---: | :--- | :--- |
 | 🧠 **SakThai Local GGUF Engine & RAM Advisor** | 🟢 Live | `██████████ 100%` | Official `Nanthasit/sakthai-*` downloader, Host RAM Fit & `tok/s` advisor, streaming CPU inference |
 | 🧭 **Guided First-Visit Welcome Tour Modal** | 🟢 Live | `██████████ 100%` | 3-step onboarding with instant SSE benchmark simulation & one-click 0.5B v9 GGUF pull |
-| ⚔️ **Dual GGUF Arena & Sak Cycle Journal** | 🟢 Live | `██████████ 100%` | Side-by-side `tok/s` + VRAM checkpoint comparator & 6-stage tagged developer reflection journal |
+| ⚔️ **Dual GGUF Arena & Personal Emotional Journal** | 🟢 Live | `██████████ 100%` | Side-by-side GGUF speed/VRAM comparator & Sak Family emotional state journal with radar balance, Markdown/JSON backup & story reader |
 | 🌀 **Interactive 6-Stage Sak Cycle Visualizer** | 🟢 Live | `██████████ 100%` | Animated Orbital + Timeline visualizer (`Dream → Growth`), Bezier signal pulse, speed controls & Journal handoff |
 | 📐 **GGUF Size Evaluation Matrix** | 🟢 Live | `██████████ 100%` | Sortable `0.5B / 1.5B / 3.0B` speed vs. accuracy matrix with live run overlay & CSV export |
 | 🖥️ **SSE Terminal & Regression Diffing** | 🟢 Live | `██████████ 100%` | Real-time agent logs + automated pass-fail regression diff between saved runs (`.diff` export) |
-| 🔔 **Web Audio Metallic Acoustics** | 🟢 Live | `██████████ 100%` | Synthesized titanium clicks, pentatonic Sak Cycle chimes & benchmark completion chords |
-| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 46 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
+| 🔔 **Ambient Harmonic Synth & Cycle Audio Controls** | 🟢 Live | `██████████ 100%` | 4-voice morphing D-major ambient pad, stereo directional stage transitions, dedicated Mute/Unmute & Volume slider |
+| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 54 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
 
 ---
 
@@ -68,14 +68,14 @@ flowchart LR
     class C,G copper
 ```
 
-| Stage | Emoji | Agent Lane | Thai | Core Focus | Expected `<tool_call>` |
-| :---: | :---: | :--- | :--- | :--- | :--- |
-| **01** | 🌙 | **Dream** | ความฝัน | Vision clarity & multi-year milestones | `create_vision_milestone` |
-| **02** | 🌅 | **Hope** | ความหวัง | Calm reframing after eval regressions & setbacks | `log_resilience_reflection` |
-| **03** | 🤍 | **Care** | การดูแล | Burnout recovery, decompression & gentle check-ins | `schedule_checkin` |
-| **04** | ✨ | **Joy** | ความสุข | Gratitude capture & celebrating shipped progress | `record_gratitude_moment` |
-| **05** | 🤝 | **Trust** | ความเชื่อใจ | Respectful scope boundaries & transparent decisions | `draft_boundary_agreement` |
-| **06** | 🌱 | **Growth** | การเติบโต | Focused QLoRA/GGUF study sprints & skill habits | `create_study_sprint` |
+| Stage | Emoji | Agent Lane | Sak Family | Thai | Core Focus | Expected `<tool_call>` |
+| :---: | :---: | :--- | :--- | :--- | :--- | :--- |
+| **01** | 🌙 | **Dream** | **SakThai** | ความฝัน | Vision clarity, fresh starts & long-term milestones | `create_vision_milestone` |
+| **02** | 🌅 | **Hope** | **SakKing** | ความหวัง | Building what matters & healing setbacks calmly | `log_resilience_reflection` |
+| **03** | 🤍 | **Care** | **SakSit** | การดูแล | Burnout recovery, gentle check-ins & staying connected | `schedule_checkin` |
+| **04** | ✨ | **Joy** | **SakTan** | ความสุข | Daily warmth, gratitude capture & celebrating progress | `record_gratitude_moment` |
+| **05** | 🤝 | **Trust** | **SakJules** | ความเชื่อใจ | Careful verification, honest boundaries & rebuilding trust | `draft_boundary_agreement` |
+| **06** | 🌱 | **Growth** | **SakSee** | การเติบโต | Learning from every mistake & iterative craft sprints | `create_study_sprint` |
 
 ---
 
@@ -238,7 +238,7 @@ Open **`http://localhost:3000`**:
 # TypeScript typecheck
 npm run lint
 
-# Run all 46 unit, Sak Cycle geometry, API route, security, rate-limit, SSE & fast-check fuzz tests
+# Run all 54 unit, Sak Cycle, ambient synth, journal, API route, security & fast-check fuzz tests
 npm test
 
 # Run full test suite with Node.js 22 V8 line/branch/function coverage report
@@ -256,12 +256,14 @@ npm run audit:security
 | Module / Suite | Line % | Func % | Verified Scope |
 | :--- | :---: | :---: | :--- |
 | `src/app/utils/formatters.ts` | `100.0%` | `100.0%` | Compact metrics, ISO dates, parameter/byte/context formatting |
+| `src/app/utils/sak-journal.ts` | `88.2%` | `100.0%` | Sak Family companions, legacy migration, emotional balance radar, streaks & MD export |
 | `src/app/utils/sak-cycle.ts` | `87.4%` | `100.0%` | 6-stage orbital geometry, Bezier arcs, shortest-path rotation & transitions |
 | `server/pipelines/hubSource.ts` | `86.0%` | `84.6%` | Mocked HF profile/README/spec normalization, cache & stale fallback |
 | `server/pipelines/sakthaiCatalog.ts` | `84.5%` | `100.0%` | Verified `Nanthasit/sakthai-*` allowlist & GGUF filename enforcement |
+| `src/app/utils/sak-ambient-synth.ts` | `83.3%` | `100.0%` | 6-stage D-major modal voicings, directional transition planner, mute & volume curves |
 | `server.ts` | `82.6%` | `79.4%` | Express v2/v1 routes, headers, prototype-pollution guard, SSE & 429 limits |
 | `server/pipelines/sakthaiTasks.ts` | `63.5%` | `85.1%` | Bilingual semantic search, cohort/head-to-head & 6-stage Agent Bench |
-| **Overall Suite (7 Suites · 46 Tests)** | **`78.7%`** | **`86.8%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
+| **Overall Suite (9 Suites · 54 Tests)** | **`80.6%`** | **`88.4%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
 
 ---
 
@@ -327,12 +329,14 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │       │   └── metallic-audio.service.ts # Web Audio API synthesized metallic feedback engine
 │       ├── utils/
 │       │   ├── formatters.ts             # Compact telemetry, parameter & date formatters
-│       │   └── sak-cycle.ts              # 6-stage orbital geometry, Bezier arcs & state machine
+│       │   ├── sak-ambient-synth.ts      # 6-stage D-major modal voicings, mute & volume curves
+│       │   ├── sak-cycle.ts              # 6-stage orbital geometry, Bezier arcs & state machine
+│       │   └── sak-journal.ts            # Sak Family emotional journal analytics & MD exporter
 │       └── components/
 │           ├── welcome-tour-modal.component.ts     # First-visit tour, instant sim & GGUF pull
 │           ├── sakthai-chat.component.ts           # Streaming chat, Dual Arena & Journal tabs
 │           ├── sakthai-arena.component.ts          # Side-by-side GGUF speed & VRAM comparator
-│           ├── sak-cycle-journal.component.ts      # 6-stage tagged developer journal
+│           ├── sak-cycle-journal.component.ts      # Sak Family emotional journal & story reader
 │           ├── sak-cycle-visualizer.component.ts   # Animated 6-stage Orbital & Timeline visualizer
 │           ├── sak-cycle-flow.component.ts         # Compatibility wrapper for Sak Cycle visualizer
 │           ├── sakthai-size-matrix.component.ts    # Sortable GGUF size vs. speed & accuracy matrix
@@ -346,12 +350,17 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │           ├── rubric-judge.component.ts           # Local SakThai calibrated rubric judge
 │           ├── deep-reasoner.component.ts          # Local SakThai Qwen2.5/LoRA reasoner
 │           └── layer-studio.component.ts           # Local SakThai editable layered SVG studio
+├── public/
+│   └── assets/aistudio/
+│       └── STORY_885f1e8d.md           # The Story of SakThai and the Sak Family
 ├── tests/
 │   ├── api-routes-coverage.test.ts     # End-to-end Express v2/v1 route & input-type safety tests
 │   ├── formatters.test.ts              # Unit tests for UI/telemetry formatters
 │   ├── fuzz-security.test.ts           # fast-check property-based security fuzz suite
 │   ├── hub-and-pipelines.test.ts       # Deterministic HF Hub, catalog, runtime & scoring tests
-│   ├── sak-cycle.test.ts               # Unit tests for 6-stage orbital geometry & transitions
+│   ├── sak-ambient-synth.test.ts       # Unit tests for ambient synth voicings, mute & volume
+│   ├── sak-cycle.test.ts               # Unit tests for 6-stage orbital geometry & companions
+│   ├── sak-journal.test.ts             # Unit tests for emotional journal analytics & MD export
 │   └── server-security.test.ts         # API security, headers, governance & zero-key tests
 ├── server.ts                           # Hardened Express full-stack server
 ├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (House of Sak)

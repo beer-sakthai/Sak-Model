@@ -488,10 +488,11 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                           {{ stage.step }}
                         </span>
                         <div class="min-w-0">
-                          <div class="flex items-center gap-2">
+                          <div class="flex flex-wrap items-center gap-2">
                             <span class="font-display text-base font-semibold text-[#ECECEF]">
                               {{ stage.label }}
                             </span>
+                            <span class="text-xs font-mono text-[var(--accent-bright)]">{{ stage.companion }}</span>
                             <span class="text-xs text-[#9EA0AA]">{{ stage.thai }}</span>
                           </div>
                           <p class="text-xs text-[#8E919B] truncate">{{ stage.subtitle }}</p>
@@ -567,6 +568,82 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                 Angle {{ normalizedAngle() }}° · {{ activeStage().transitionVerb }}
               </span>
             </div>
+
+            <!-- Dedicated Ambient Synthesizer Mute/Unmute & Volume Bar -->
+            <div class="pt-3 border-t border-[#1E1E24] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-sound="silent"
+                  (click)="toggleCycleAudioMute()"
+                  [attr.aria-pressed]="isSynthMuted()"
+                  [attr.aria-label]="isSynthMuted() ? 'Unmute ambient synthesizer and transition audio' : 'Mute ambient synthesizer and transition audio'"
+                  [class]="
+                    isSynthMuted()
+                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#16110D] border border-[#4E311E] text-[var(--accent-secondary)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#141418] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                  "
+                >
+                  @if (isSynthMuted()) {
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <line x1="22" y1="9" x2="16" y2="15"></line>
+                      <line x1="16" y1="9" x2="22" y2="15"></line>
+                    </svg>
+                    <span>Unmute</span>
+                  } @else {
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    <span>Mute</span>
+                  }
+                </button>
+
+                <label class="inline-flex items-center gap-2 text-[11px] font-mono text-[#9EA0AA]">
+                  <span class="whitespace-nowrap">Volume</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="2"
+                    [value]="effectiveVolumePercent()"
+                    (input)="onAmbientVolumeInput($event)"
+                    aria-label="Ambient synthesizer and cycle transition volume"
+                    class="w-24 accent-[var(--accent)] cursor-pointer"
+                  />
+                  <span class="w-11 text-right tabular-nums text-[#C0C2C9]">
+                    {{ isSynthMuted() ? 'Muted' : effectiveVolumePercent() + '%' }}
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  data-sound="silent"
+                  (click)="toggleAmbientSynth()"
+                  [attr.aria-pressed]="audio.ambientActive() && !isSynthMuted()"
+                  [class]="
+                    audio.ambientActive() && !isSynthMuted()
+                      ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1A160B] border border-[var(--accent)] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'px-3 py-1.5 text-xs font-medium rounded-lg bg-[#101014] border border-[#2C2C34] text-[#C0C2C9] hover:border-[var(--accent-secondary)] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                  "
+                >
+                  {{ audio.ambientActive() ? 'Ambient Pad: On' : 'Ambient Pad: Off' }}
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8E919B] tabular-nums">
+                @if (isSynthMuted()) {
+                  <span class="text-[var(--accent-secondary)]">Cycle audio muted</span>
+                } @else {
+                  <span class="text-[var(--accent-secondary)]">{{ activeSoundProfile().chordName }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="text-[#C0C2C9]">{{ activeSoundProfile().noteLabel }} ({{ activeSoundProfile().chimeHz.toFixed(0) }} Hz)</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Pan {{ activeSoundProfile().panLabel }}</span>
+                }
+              </div>
+            </div>
           </div>
         </div>
 
@@ -590,9 +667,11 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                     Stage {{ activeStage().step }} of 06
                   </span>
                   <span aria-hidden="true">·</span>
+                  <span class="text-[var(--accent-bright)]">{{ activeStage().companion }}</span>
+                  <span aria-hidden="true">·</span>
                   <span class="text-[#C0C2C9]">{{ activeStage().thai }}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Agent lane: {{ activeStage().id }}</span>
+                  <span>Lane: {{ activeStage().id }}</span>
                 </div>
                 <h3 class="font-display text-2xl sm:text-3xl font-semibold text-[var(--accent-bright)]">
                   {{ activeStage().label }}
@@ -707,7 +786,7 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
   `,
 })
 export class SakCycleVisualizerComponent implements OnDestroy {
-  private readonly audio = inject(MetallicAudioService);
+  readonly audio = inject(MetallicAudioService);
 
   @Input() set selectedStageId(val: string | null | undefined) {
     if (!val) return;
@@ -769,11 +848,40 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     return Number((this.progressCircumference * (1 - fraction)).toFixed(2));
   });
 
+  readonly activeSoundProfile = computed(() =>
+    this.audio.getStageProfile(this.activeStageId())
+  );
+
+  readonly isSynthMuted = computed(
+    () => !this.audio.enabled() || this.audio.cycleAudioMuted() || this.audio.ambientVolume() <= 0
+  );
+
+  readonly effectiveVolumePercent = computed(() =>
+    this.isSynthMuted() ? 0 : Math.round(this.audio.ambientVolume() * 100)
+  );
+
   readonly normalizedAngle = computed(() => ((this.dialAngle() % 360) + 360) % 360);
 
   ngOnDestroy(): void {
     this.stopAutoCycle();
     this.cancelPulseAnimation();
+  }
+
+  toggleCycleAudioMute(): void {
+    this.audio.toggleCycleAudioMute();
+  }
+
+  toggleAmbientSynth(): void {
+    this.audio.toggleAmbientSynth(this.activeStageId());
+  }
+
+  onAmbientVolumeInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (!target) return;
+    const pct = Number(target.value);
+    if (Number.isFinite(pct)) {
+      this.audio.setAmbientVolume(pct / 100);
+    }
   }
 
   selectStage(stage: SakCycleStageDetail, playSound = true): void {
@@ -803,6 +911,7 @@ export class SakCycleVisualizerComponent implements OnDestroy {
   }
 
   resetCycle(): void {
+    const prevIdx = this.activeStage().index;
     this.stopAutoCycle();
     this.cancelPulseAnimation();
     this.previousStageId.set("dream");
@@ -811,7 +920,7 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     this.visitedIds.set(["dream"]);
     this.transitionTrail.set(["Dream"]);
     this.transitionTick.update((n) => n + 1);
-    this.audio.playStageChime(0);
+    this.audio.playStageTransition(prevIdx, 0);
     this.stageChanged.emit(this.stages[0]);
   }
 
@@ -858,7 +967,11 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     }
 
     if (playSound) {
-      this.audio.playStageChime(target.index);
+      this.audio.playStageTransition(prev.index, target.index);
+    } else if (this.audio.ambientActive()) {
+      this.audio.playStageTransition(prev.index, target.index, { subtle: true });
+    } else {
+      this.audio.morphAmbientToStage(target.index);
     }
   }
 
