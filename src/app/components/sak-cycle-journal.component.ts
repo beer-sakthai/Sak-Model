@@ -1,5 +1,5 @@
 import { CommonModule } from "@angular/common";
-import { Component, EventEmitter, Output, computed, inject, signal } from "@angular/core";
+import { Component, EventEmitter, Input, Output, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { SAK_CYCLE_FLOW_STAGES } from "./sak-cycle-flow.component";
 import { MetallicAudioService } from "../services/metallic-audio.service";
@@ -136,7 +136,7 @@ const STAGE_GUIDES: Record<HouseOfSakAgentId, string> = {
             <span class="text-[11px] font-mono text-[#8E919B]">Local Storage</span>
           </div>
 
-          <p class="text-xs text-[#B5B7C0] leading-relaxed border-l-2 border-[var(--accent)] pl-3">
+          <p class="text-xs text-[#B5B7C0] leading-relaxed px-3.5 py-2.5 rounded-lg bg-[#0A0A0D] border border-[#24242C]">
             {{ stageGuide() }}
           </p>
 
@@ -379,6 +379,12 @@ const STAGE_GUIDES: Record<HouseOfSakAgentId, string> = {
 })
 export class SakCycleJournalComponent {
   private readonly audio = inject(MetallicAudioService);
+
+  @Input() set initialStage(stage: HouseOfSakAgentId | null | undefined) {
+    if (stage && this.stages.some((s) => s.id === stage)) {
+      this.activeStage.set(stage);
+    }
+  }
 
   @Output() reflectWithSakthai = new EventEmitter<{ stage: HouseOfSakAgentId; prompt: string }>();
 

@@ -238,3 +238,114 @@
   font-style: italic;
   margin-bottom: 0.75rem;
 }
+
+/* Interactive Sak Cycle Visualizer — Compositor-Only Metallic Animations */
+@keyframes sakPanelEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sakHaloExpand {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes sakArcDraw {
+  0% {
+    stroke-dashoffset: 280;
+    opacity: 0.35;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sakProgressSweep {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.sak-panel-enter {
+  animation: sakPanelEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sak-halo-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sakHaloExpand 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sak-arc-active {
+  stroke-dasharray: 280;
+  animation: sakArcDraw 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sak-dial-rotor {
+  transform-box: view-box;
+  transform-origin: 220px 214px;
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sak-progress-ring {
+  transition:
+    stroke-dashoffset 480ms cubic-bezier(0.16, 1, 0.3, 1),
+    stroke 300ms ease;
+}
+
+.sak-node-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sak-node-group:hover {
+  transform: scale(1.055);
+}
+
+.sak-node-group-active {
+  transform: scale(1.08);
+}
+
+.sak-node-group:focus-visible .sak-node-disc {
+  stroke: #f0d37a;
+  stroke-width: 2.8px;
+}
+
+.sak-auto-progress {
+  transform-origin: left center;
+  animation-name: sakProgressSweep;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sak-panel-enter,
+  .sak-halo-burst,
+  .sak-arc-active,
+  .sak-auto-progress {
+    animation: none !important;
+  }
+  .sak-dial-rotor,
+  .sak-progress-ring,
+  .sak-node-group {
+    transition: none !important;
+  }
+}
+

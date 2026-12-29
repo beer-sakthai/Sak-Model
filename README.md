@@ -14,8 +14,8 @@
   <img src="https://img.shields.io/badge/Theme-Gold%20%C2%B7%20Copper%20%C2%B7%20Silver%20%C2%B7%20Black-B87333?style=for-the-badge&labelColor=0B0B0D" alt="Unified Metallic Theme" />
   <img src="https://img.shields.io/badge/Frontend-Angular%2022%20%2B%20Tailwind%20v4-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Backend-Express%20%2B%20node--llama--cpp-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="Express and node-llama-cpp" />
-  <img src="https://img.shields.io/badge/Tests-41%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="41 Tests Passing" />
-  <img src="https://img.shields.io/badge/Coverage-78%25%20Lines%20%C2%B7%2086%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
+  <img src="https://img.shields.io/badge/Tests-46%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="46 Tests Passing" />
+  <img src="https://img.shields.io/badge/Coverage-78.7%25%20Lines%20%C2%B7%2086.8%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
   <img src="https://img.shields.io/badge/License-MIT-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="MIT License" />
 </p>
 
@@ -30,11 +30,11 @@
 | 🧠 **SakThai Local GGUF Engine & RAM Advisor** | 🟢 Live | `██████████ 100%` | Official `Nanthasit/sakthai-*` downloader, Host RAM Fit & `tok/s` advisor, streaming CPU inference |
 | 🧭 **Guided First-Visit Welcome Tour Modal** | 🟢 Live | `██████████ 100%` | 3-step onboarding with instant SSE benchmark simulation & one-click 0.5B v9 GGUF pull |
 | ⚔️ **Dual GGUF Arena & Sak Cycle Journal** | 🟢 Live | `██████████ 100%` | Side-by-side `tok/s` + VRAM checkpoint comparator & 6-stage tagged developer reflection journal |
-| 🌀 **Interactive 6-Stage Sak Cycle Flow** | 🟢 Live | `██████████ 100%` | Orbital SVG visual flow (`Dream → Growth`), auto-tour & stage detail inspector |
+| 🌀 **Interactive 6-Stage Sak Cycle Visualizer** | 🟢 Live | `██████████ 100%` | Animated Orbital + Timeline visualizer (`Dream → Growth`), Bezier signal pulse, speed controls & Journal handoff |
 | 📐 **GGUF Size Evaluation Matrix** | 🟢 Live | `██████████ 100%` | Sortable `0.5B / 1.5B / 3.0B` speed vs. accuracy matrix with live run overlay & CSV export |
 | 🖥️ **SSE Terminal & Regression Diffing** | 🟢 Live | `██████████ 100%` | Real-time agent logs + automated pass-fail regression diff between saved runs (`.diff` export) |
 | 🔔 **Web Audio Metallic Acoustics** | 🟢 Live | `██████████ 100%` | Synthesized titanium clicks, pentatonic Sak Cycle chimes & benchmark completion chords |
-| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 41 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
+| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 46 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
 
 ---
 
@@ -238,7 +238,7 @@ Open **`http://localhost:3000`**:
 # TypeScript typecheck
 npm run lint
 
-# Run all 41 unit, API route, security, rate-limit, SSE & fast-check fuzz tests
+# Run all 46 unit, Sak Cycle geometry, API route, security, rate-limit, SSE & fast-check fuzz tests
 npm test
 
 # Run full test suite with Node.js 22 V8 line/branch/function coverage report
@@ -256,11 +256,12 @@ npm run audit:security
 | Module / Suite | Line % | Func % | Verified Scope |
 | :--- | :---: | :---: | :--- |
 | `src/app/utils/formatters.ts` | `100.0%` | `100.0%` | Compact metrics, ISO dates, parameter/byte/context formatting |
+| `src/app/utils/sak-cycle.ts` | `87.4%` | `100.0%` | 6-stage orbital geometry, Bezier arcs, shortest-path rotation & transitions |
 | `server/pipelines/hubSource.ts` | `86.0%` | `84.6%` | Mocked HF profile/README/spec normalization, cache & stale fallback |
 | `server/pipelines/sakthaiCatalog.ts` | `84.5%` | `100.0%` | Verified `Nanthasit/sakthai-*` allowlist & GGUF filename enforcement |
 | `server.ts` | `82.6%` | `79.4%` | Express v2/v1 routes, headers, prototype-pollution guard, SSE & 429 limits |
 | `server/pipelines/sakthaiTasks.ts` | `63.5%` | `85.1%` | Bilingual semantic search, cohort/head-to-head & 6-stage Agent Bench |
-| **Overall Suite (6 Suites · 41 Tests)** | **`77.9%`** | **`85.9%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
+| **Overall Suite (7 Suites · 46 Tests)** | **`78.7%`** | **`86.8%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
 
 ---
 
@@ -324,12 +325,16 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │       ├── services/
 │       │   ├── studio-api.service.ts     # Angular signal store for runtime & API calls
 │       │   └── metallic-audio.service.ts # Web Audio API synthesized metallic feedback engine
+│       ├── utils/
+│       │   ├── formatters.ts             # Compact telemetry, parameter & date formatters
+│       │   └── sak-cycle.ts              # 6-stage orbital geometry, Bezier arcs & state machine
 │       └── components/
 │           ├── welcome-tour-modal.component.ts     # First-visit tour, instant sim & GGUF pull
 │           ├── sakthai-chat.component.ts           # Streaming chat, Dual Arena & Journal tabs
 │           ├── sakthai-arena.component.ts          # Side-by-side GGUF speed & VRAM comparator
 │           ├── sak-cycle-journal.component.ts      # 6-stage tagged developer journal
-│           ├── sak-cycle-flow.component.ts         # Interactive 6-stage orbital flow & inspector
+│           ├── sak-cycle-visualizer.component.ts   # Animated 6-stage Orbital & Timeline visualizer
+│           ├── sak-cycle-flow.component.ts         # Compatibility wrapper for Sak Cycle visualizer
 │           ├── sakthai-size-matrix.component.ts    # Sortable GGUF size vs. speed & accuracy matrix
 │           ├── sakthai-engine.component.ts         # Local GGUF download & Host RAM Fit Advisor
 │           ├── house-of-sak-workbench.component.ts # 6-agent benchmark, Sak Cycle strip & frontier
@@ -346,6 +351,7 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │   ├── formatters.test.ts              # Unit tests for UI/telemetry formatters
 │   ├── fuzz-security.test.ts           # fast-check property-based security fuzz suite
 │   ├── hub-and-pipelines.test.ts       # Deterministic HF Hub, catalog, runtime & scoring tests
+│   ├── sak-cycle.test.ts               # Unit tests for 6-stage orbital geometry & transitions
 │   └── server-security.test.ts         # API security, headers, governance & zero-key tests
 ├── server.ts                           # Hardened Express full-stack server
 ├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (House of Sak)

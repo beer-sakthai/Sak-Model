@@ -435,10 +435,10 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
                   <div
                     [class]="
                       row.status === 'regressed'
-                        ? 'px-3 py-1.5 rounded bg-[#1B120C] border-l-2 border-[var(--accent-secondary)] text-[#ECECEF] flex flex-wrap items-center justify-between gap-2'
+                        ? 'px-3 py-1.5 rounded bg-[#1B120C] border border-[#5C3A21] text-[#ECECEF] flex flex-wrap items-center justify-between gap-2'
                         : row.status === 'improved'
-                          ? 'px-3 py-1.5 rounded bg-[#17140A] border-l-2 border-[var(--accent)] text-[#ECECEF] flex flex-wrap items-center justify-between gap-2'
-                          : 'px-3 py-1.5 rounded bg-[#0C0C0F] border-l-2 border-[#2A2A34] text-[#B5B7C0] flex flex-wrap items-center justify-between gap-2'
+                          ? 'px-3 py-1.5 rounded bg-[#17140A] border border-[#4D3D1A] text-[#ECECEF] flex flex-wrap items-center justify-between gap-2'
+                          : 'px-3 py-1.5 rounded bg-[#0C0C0F] border border-[#22222A] text-[#B5B7C0] flex flex-wrap items-center justify-between gap-2'
                     "
                   >
                     <div class="flex items-center gap-3">

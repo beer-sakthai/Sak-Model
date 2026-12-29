@@ -5,10 +5,10 @@ import { StudioApiService } from "../services/studio-api.service";
 import { MarkdownPipe } from "../utils/markdown.pipe";
 import { formatBytes } from "../utils/formatters";
 import {
-  SAK_CYCLE_FLOW_STAGES,
-  SakCycleFlowComponent,
+  SAK_CYCLE_STAGES,
   type SakCycleStageDetail,
-} from "./sak-cycle-flow.component";
+} from "../utils/sak-cycle";
+import { SakCycleVisualizerComponent } from "./sak-cycle-visualizer.component";
 import { SakthaiArenaComponent } from "./sakthai-arena.component";
 import { SakCycleJournalComponent } from "./sak-cycle-journal.component";
 import type { HouseOfSakAgentId, SakthaiChatMessage, StudioTab } from "../../types/studio";
@@ -34,32 +34,32 @@ const STARTER_PROMPTS = [
   {
     label: "01. Dream · Edge Roadmap",
     persona: "dream",
-    prompt: SAK_CYCLE_FLOW_STAGES[0].prompt,
+    prompt: SAK_CYCLE_STAGES[0].prompt,
   },
   {
     label: "02. Hope · Calm Reframe",
     persona: "hope",
-    prompt: SAK_CYCLE_FLOW_STAGES[1].prompt,
+    prompt: SAK_CYCLE_STAGES[1].prompt,
   },
   {
     label: "03. Care · Rest Check-in",
     persona: "care",
-    prompt: SAK_CYCLE_FLOW_STAGES[2].prompt,
+    prompt: SAK_CYCLE_STAGES[2].prompt,
   },
   {
     label: "04. Joy · Win Gratitude",
     persona: "joy",
-    prompt: SAK_CYCLE_FLOW_STAGES[3].prompt,
+    prompt: SAK_CYCLE_STAGES[3].prompt,
   },
   {
     label: "05. Trust · Clear Boundary",
     persona: "trust",
-    prompt: SAK_CYCLE_FLOW_STAGES[4].prompt,
+    prompt: SAK_CYCLE_STAGES[4].prompt,
   },
   {
     label: "06. Growth · LoRA Craft",
     persona: "growth",
-    prompt: SAK_CYCLE_FLOW_STAGES[5].prompt,
+    prompt: SAK_CYCLE_STAGES[5].prompt,
   },
 ];
 
@@ -70,7 +70,7 @@ const STARTER_PROMPTS = [
     CommonModule,
     FormsModule,
     MarkdownPipe,
-    SakCycleFlowComponent,
+    SakCycleVisualizerComponent,
     SakthaiArenaComponent,
     SakCycleJournalComponent,
   ],
@@ -252,15 +252,17 @@ const STARTER_PROMPTS = [
         <app-sakthai-arena (openTab)="openTab.emit($event)"></app-sakthai-arena>
       } @else if (atelierMode() === 'journal') {
         <app-sak-cycle-journal
+          [initialStage]="journalStageHandoff()"
           (reflectWithSakthai)="handleJournalReflection($event)"
         ></app-sak-cycle-journal>
       } @else {
-      <!-- Interactive 6-Stage Sak Cycle Orbital Flow & Stage Details -->
-      <app-sak-cycle-flow
+      <!-- Interactive 6-Stage Sak Cycle Visualizer with Animated State Transitions -->
+      <app-sak-cycle-visualizer
         [selectedStageId]="selectedPersona()"
         (stageChanged)="handleFlowStageSelected($event)"
         (tryStagePrompt)="handleFlowTryPrompt($event)"
-      ></app-sak-cycle-flow>
+        (journalStage)="handleVisualizerJournal($event)"
+      ></app-sak-cycle-visualizer>
 
       <!-- Main Split Workspace: Controls Rail + Streaming Chat -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -397,7 +399,7 @@ const STARTER_PROMPTS = [
                 [class]="
                   msg.role === 'user'
                     ? 'ml-auto max-w-[84%] p-4 rounded-xl bg-[#16161B] border border-[#32323C]'
-                    : 'mr-auto max-w-[92%] p-4 rounded-xl bg-[#0E0E12] border border-[#26262C] border-l-2 border-l-[var(--accent)]'
+                    : 'mr-auto max-w-[92%] p-4 rounded-xl bg-[#0E0E12] border border-[#3D3219]'
                 "
               >
                 <div class="flex items-center justify-between gap-4 mb-2 text-[11px] font-mono text-[#8E919B]">
@@ -430,7 +432,7 @@ const STARTER_PROMPTS = [
             }
 
             @if (streaming() && streamingDraft()) {
-              <div class="mr-auto max-w-[92%] p-4 rounded-xl bg-[#0E0E12] border border-[var(--accent-deep)] border-l-2 border-l-[var(--accent-bright)]">
+              <div class="mr-auto max-w-[92%] p-4 rounded-xl bg-[#0E0E12] border border-[#5A4519]">
                 <div class="flex items-center justify-between gap-4 mb-2 text-[11px] font-mono">
                   <span class="text-[var(--accent-bright)] font-semibold">
                     {{ activeModel()?.name || 'SakThai' }} · Streaming...
@@ -504,6 +506,7 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   readonly formatBytes = formatBytes;
 
   readonly atelierMode = signal<"chat" | "arena" | "journal">("chat");
+  readonly journalStageHandoff = signal<HouseOfSakAgentId>("dream");
   readonly selectedPersona = signal<string>("dream");
   readonly temperature = signal<number>(0.35);
   readonly maxTokens = signal<number>(360);
@@ -546,6 +549,12 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   handleFlowTryPrompt(stage: SakCycleStageDetail) {
     this.selectedPersona.set(stage.id);
     this.draftInput.set(stage.prompt);
+  }
+
+  handleVisualizerJournal(stage: SakCycleStageDetail) {
+    this.selectedPersona.set(stage.id);
+    this.journalStageHandoff.set(stage.id);
+    this.atelierMode.set("journal");
   }
 
   async quickDownloadRecommended() {
