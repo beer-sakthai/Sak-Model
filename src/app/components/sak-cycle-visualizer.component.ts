@@ -569,28 +569,29 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
               </span>
             </div>
 
-            <!-- Dedicated Ambient Synthesizer Mute/Unmute & Volume Bar -->
+            <!-- Background Loop Music Mute/Unmute & Volume Bar -->
             <div class="pt-3 border-t border-[#1E1E24] flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   data-sound="silent"
+                  data-audio-toggle="true"
                   (click)="toggleCycleAudioMute()"
-                  [attr.aria-pressed]="isSynthMuted()"
-                  [attr.aria-label]="isSynthMuted() ? 'Unmute ambient synthesizer and transition audio' : 'Mute ambient synthesizer and transition audio'"
+                  [attr.aria-pressed]="!isBgAudioPaused()"
+                  [attr.aria-label]="isBgAudioPaused() ? 'Play background music loop' : 'Mute background music loop'"
                   [class]="
-                    isSynthMuted()
+                    isBgAudioPaused()
                       ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#16110D] border border-[#4E311E] text-[var(--accent-secondary)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                       : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#141418] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                   "
                 >
-                  @if (isSynthMuted()) {
+                  @if (isBgAudioPaused()) {
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                       <line x1="22" y1="9" x2="16" y2="15"></line>
                       <line x1="16" y1="9" x2="22" y2="15"></line>
                     </svg>
-                    <span>Unmute</span>
+                    <span>Play Loop</span>
                   } @else {
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -609,39 +610,21 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                     step="2"
                     [value]="effectiveVolumePercent()"
                     (input)="onAmbientVolumeInput($event)"
-                    aria-label="Ambient synthesizer and cycle transition volume"
+                    aria-label="Background music loop volume"
                     class="w-24 accent-[var(--accent)] cursor-pointer"
                   />
                   <span class="w-11 text-right tabular-nums text-[#C0C2C9]">
-                    {{ isSynthMuted() ? 'Muted' : effectiveVolumePercent() + '%' }}
+                    {{ isBgAudioPaused() ? 'Muted' : effectiveVolumePercent() + '%' }}
                   </span>
                 </label>
-
-                <button
-                  type="button"
-                  data-sound="silent"
-                  (click)="toggleAmbientSynth()"
-                  [attr.aria-pressed]="audio.ambientActive() && !isSynthMuted()"
-                  [class]="
-                    audio.ambientActive() && !isSynthMuted()
-                      ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1A160B] border border-[var(--accent)] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
-                      : 'px-3 py-1.5 text-xs font-medium rounded-lg bg-[#101014] border border-[#2C2C34] text-[#C0C2C9] hover:border-[var(--accent-secondary)] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
-                  "
-                >
-                  {{ audio.ambientActive() ? 'Ambient Pad: On' : 'Ambient Pad: Off' }}
-                </button>
               </div>
 
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8E919B] tabular-nums">
-                @if (isSynthMuted()) {
-                  <span class="text-[var(--accent-secondary)]">Cycle audio muted</span>
-                } @else {
-                  <span class="text-[var(--accent-secondary)]">{{ activeSoundProfile().chordName }}</span>
-                  <span aria-hidden="true">·</span>
-                  <span class="text-[#C0C2C9]">{{ activeSoundProfile().noteLabel }} ({{ activeSoundProfile().chimeHz.toFixed(0) }} Hz)</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Pan {{ activeSoundProfile().panLabel }}</span>
-                }
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#8E919B]">
+                <span class="text-[var(--accent-secondary)]">{{ audio.trackTitle }}</span>
+                <span aria-hidden="true">·</span>
+                <span class="text-[#C0C2C9]">
+                  {{ isBgAudioPaused() ? 'Paused' : 'Background Loop' }}
+                </span>
               </div>
             </div>
           </div>
@@ -852,12 +835,15 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     this.audio.getStageProfile(this.activeStageId())
   );
 
-  readonly isSynthMuted = computed(
-    () => !this.audio.enabled() || this.audio.cycleAudioMuted() || this.audio.ambientVolume() <= 0
+  readonly isBgAudioPaused = computed(
+    () =>
+      !this.audio.enabled() ||
+      this.audio.awaitingInteraction() ||
+      this.audio.ambientVolume() <= 0
   );
 
   readonly effectiveVolumePercent = computed(() =>
-    this.isSynthMuted() ? 0 : Math.round(this.audio.ambientVolume() * 100)
+    this.isBgAudioPaused() ? 0 : Math.round(this.audio.ambientVolume() * 100)
   );
 
   readonly normalizedAngle = computed(() => ((this.dialAngle() % 360) + 360) % 360);

@@ -161,33 +161,34 @@ After surviving depression and standing at the very beginning again in Cork, Ire
               </span>
             </div>
 
-            <!-- Inline Cycle Transition Audio Mute & Volume Controls -->
+            <!-- Inline Background Music Loop Mute & Volume Controls -->
             <div class="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 data-sound="silent"
+                data-audio-toggle="true"
                 (click)="toggleCycleAudioMute()"
-                [attr.aria-pressed]="isSynthMuted()"
-                [attr.aria-label]="isSynthMuted() ? 'Unmute Sak Cycle transition audio' : 'Mute Sak Cycle transition audio'"
+                [attr.aria-pressed]="!isBgAudioPaused()"
+                [attr.aria-label]="isBgAudioPaused() ? 'Play background music loop' : 'Mute background music loop'"
                 [class]="
-                  isSynthMuted()
+                  isBgAudioPaused()
                     ? 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-md bg-[#16110D] border border-[#4E311E] text-[var(--accent-secondary)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap'
                     : 'inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono rounded-md bg-[#121216] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap'
                 "
               >
-                @if (isSynthMuted()) {
+                @if (isBgAudioPaused()) {
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                     <line x1="22" y1="9" x2="16" y2="15"></line>
                     <line x1="16" y1="9" x2="22" y2="15"></line>
                   </svg>
-                  <span>Unmute Synth</span>
+                  <span>Play Loop</span>
                 } @else {
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                   </svg>
-                  <span>Mute Synth</span>
+                  <span>Mute Music</span>
                 }
               </button>
 
@@ -200,27 +201,13 @@ After surviving depression and standing at the very beginning again in Cork, Ire
                   step="2"
                   [value]="effectiveVolumePercent()"
                   (input)="onAmbientVolumeInput($event)"
-                  aria-label="Sak Cycle ambient synthesizer volume"
+                  aria-label="Background music loop volume"
                   class="w-20 accent-[var(--accent)] cursor-pointer"
                 />
                 <span class="w-10 text-right tabular-nums text-[#C0C2C9]">
-                  {{ isSynthMuted() ? 'Muted' : effectiveVolumePercent() + '%' }}
+                  {{ isBgAudioPaused() ? 'Muted' : effectiveVolumePercent() + '%' }}
                 </span>
               </label>
-
-              <button
-                type="button"
-                data-sound="silent"
-                (click)="toggleAmbientPad()"
-                [attr.aria-pressed]="audio.ambientActive() && !isSynthMuted()"
-                [class]="
-                  audio.ambientActive() && !isSynthMuted()
-                    ? 'px-2.5 py-1 text-[11px] font-mono font-semibold rounded-md bg-[#1A160B] border border-[var(--accent)] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
-                    : 'px-2.5 py-1 text-[11px] font-mono rounded-md bg-[#101014] border border-[#26262C] text-[#9EA0AA] hover:text-[#ECECEF] hover:border-[var(--accent-secondary)] cursor-pointer whitespace-nowrap'
-                "
-              >
-                {{ audio.ambientActive() ? 'Pad: On' : 'Pad: Off' }}
-              </button>
             </div>
           </div>
 
@@ -824,12 +811,15 @@ export class SakCycleJournalComponent implements OnDestroy {
 
   readonly activeCompanion = computed(() => getSakCompanion(this.activeStage()));
 
-  readonly isSynthMuted = computed(
-    () => !this.audio.enabled() || this.audio.cycleAudioMuted() || this.audio.ambientVolume() <= 0
+  readonly isBgAudioPaused = computed(
+    () =>
+      !this.audio.enabled() ||
+      this.audio.awaitingInteraction() ||
+      this.audio.ambientVolume() <= 0
   );
 
   readonly effectiveVolumePercent = computed(() =>
-    this.isSynthMuted() ? 0 : Math.round(this.audio.ambientVolume() * 100)
+    this.isBgAudioPaused() ? 0 : Math.round(this.audio.ambientVolume() * 100)
   );
 
   readonly resolvedEmotion = computed(() => {

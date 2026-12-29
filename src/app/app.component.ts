@@ -113,17 +113,18 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
             <button
               type="button"
               data-sound="silent"
+              data-audio-toggle="true"
               (click)="audio.toggle()"
-              [attr.aria-pressed]="audio.enabled()"
-              [attr.aria-label]="audio.enabled() ? 'Mute metallic UI audio feedback' : 'Enable metallic UI audio feedback'"
-              [title]="audio.enabled() ? 'Metallic Audio: ON (Click to mute)' : 'Metallic Audio: Muted (Click to enable)'"
+              [attr.aria-pressed]="audio.enabled() && !audio.awaitingInteraction()"
+              [attr.aria-label]="audio.enabled() && !audio.awaitingInteraction() ? 'Mute background music loop' : 'Play background music loop'"
+              [title]="audio.enabled() && !audio.awaitingInteraction() ? 'Background Loop: ' + audio.trackTitle + ' (Click to mute)' : 'Background Loop: ' + audio.trackTitle + ' (Click to play)'"
               [class]="
-                audio.enabled()
+                audio.enabled() && !audio.awaitingInteraction()
                   ? 'inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#12110E] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] transition-colors cursor-pointer shrink-0'
                   : 'inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#101014] border border-[#26262C] text-[#6E717C] hover:text-[#C0C2C9] hover:border-[#3A3A44] transition-colors cursor-pointer shrink-0'
               "
             >
-              @if (audio.enabled()) {
+              @if (audio.enabled() && !audio.awaitingInteraction()) {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>

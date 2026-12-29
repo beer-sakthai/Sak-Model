@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_AMBIENT_VOLUME,
   SAK_STAGE_SOUND_PROFILES,
@@ -98,5 +100,24 @@ describe("Sak Cycle ambient harmonic synthesizer model", () => {
     const midTrans = computeCycleTransitionScale(0.5, false);
     const maxTrans = computeCycleTransitionScale(1.0, false);
     assert.ok(lowTrans > 0 && midTrans > lowTrans && maxTrans > midTrans);
+  });
+
+  it("plays only the single looped background MP3 track with zero synthesized Web Audio sounds", () => {
+    const audioAssetPath = path.resolve(
+      process.cwd(),
+      "public/assets/aistudio/claiming-the-crown_bfe22c05.mp3"
+    );
+    assert.ok(fs.existsSync(audioAssetPath), "Expected claiming-the-crown MP3 asset in public/");
+
+    const servicePath = path.resolve(process.cwd(), "src/app/services/metallic-audio.service.ts");
+    const serviceSrc = fs.readFileSync(servicePath, "utf-8");
+
+    assert.match(serviceSrc, /\/assets\/aistudio\/claiming-the-crown_bfe22c05\.mp3/);
+    assert.match(serviceSrc, /audio\.loop\s*=\s*true/);
+    assert.equal(
+      /\b(AudioContext|webkitAudioContext|createOscillator|createBiquadFilter)\b/.test(serviceSrc),
+      false,
+      "MetallicAudioService must not synthesize any extra Web Audio sounds"
+    );
   });
 });
