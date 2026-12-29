@@ -413,4 +413,29 @@ describe("SakThai-only local full-stack API security, validation, and zero-key h
       }
     }
   });
+
+  it("boots cleanly in Express 5 production mode and handles empty-body POST requests without crashing", async () => {
+    const prodApp = await createApp({ serveFrontend: true, isProduction: true });
+    const prodServer = await new Promise<ReturnType<typeof prodApp.listen>>((resolve) => {
+      const s = prodApp.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const addr = prodServer.address() as AddressInfo;
+    const prodUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const healthRes = await fetch(`${prodUrl}/api/v2/health`);
+      assert.equal(healthRes.status, 200);
+
+      // Express 5 sets req.body to undefined when no JSON body is sent — must return clean 400, not 500
+      const emptyPost = await fetch(`${prodUrl}/api/v2/hub/compare`, { method: "POST" });
+      assert.equal(emptyPost.status, 400);
+
+      const unknownApi = await fetch(`${prodUrl}/api/v2/nonexistent`);
+      assert.equal(unknownApi.status, 404);
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        prodServer.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
+  });
 });

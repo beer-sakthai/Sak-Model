@@ -516,8 +516,8 @@ function sanitizeJsonPayload(value: unknown, depth = 0): unknown {
   return Object.assign({}, clean);
 }
 
-export async function createApp(options: { serveFrontend?: boolean } = {}) {
-  const { serveFrontend = true } = options;
+export async function createApp(options: { serveFrontend?: boolean; isProduction?: boolean } = {}) {
+  const { serveFrontend = true, isProduction: prodMode = isProd } = options;
   const app = express();
 
   app.set("trust proxy", 1);
@@ -568,6 +568,8 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
     res.setHeader("Cache-Control", "no-store");
     if (req.body && typeof req.body === "object") {
       req.body = sanitizeJsonPayload(req.body);
+    } else if (req.body === undefined) {
+      req.body = {};
     }
     next();
   });
@@ -783,7 +785,7 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
   });
 
   if (serveFrontend) {
-    if (!isProd) {
+    if (!prodMode) {
       const vite = await createViteServer({
         server: { middlewareMode: true },
         appType: "spa",
@@ -792,7 +794,11 @@ export async function createApp(options: { serveFrontend?: boolean } = {}) {
     } else {
       const distDir = path.resolve(process.cwd(), "dist");
       app.use(frontendRateLimiter, express.static(distDir));
-      app.get("*", frontendRateLimiter, (_req, res) => {
+      app.use(frontendRateLimiter, (req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          next();
+          return;
+        }
         res.sendFile(path.join(distDir, "index.html"));
       });
     }
