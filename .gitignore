@@ -9,4 +9,5 @@ models/
 !.env.example
 bun.lock
 bun.lockb
-
+playwright-report/
+test-results/

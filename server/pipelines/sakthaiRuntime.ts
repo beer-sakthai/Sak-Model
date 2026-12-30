@@ -61,10 +61,12 @@ export interface SakthaiInferenceResult {
   tokensPerSec: number;
 }
 
-const MODELS_DIR = path.resolve(
-  process.cwd(),
-  process.env.SAKTHAI_MODELS_DIR || "models/sakthai"
-);
+function resolveModelsDir(): string {
+  return path.resolve(
+    process.cwd(),
+    process.env.SAKTHAI_MODELS_DIR || "models/sakthai"
+  );
+}
 
 const HUB_USER_AGENT = "SakThaiLocalRuntime/2.0";
 
@@ -82,7 +84,7 @@ const activeDownloads = new Map<
 
 let inferenceQueue: Promise<unknown> = Promise.resolve();
 
-function enqueueInference<T>(task: () => Promise<T>): Promise<T> {
+export function enqueueInference<T>(task: () => Promise<T>): Promise<T> {
   const next = inferenceQueue.then(async () => {
     inferenceBusy = true;
     try {
@@ -96,13 +98,14 @@ function enqueueInference<T>(task: () => Promise<T>): Promise<T> {
 }
 
 function ensureModelsDirSync(): void {
-  fs.mkdirSync(MODELS_DIR, { recursive: true });
+  fs.mkdirSync(resolveModelsDir(), { recursive: true });
 }
 
 export function getModelFilePath(spec: SakthaiModelSpec): string {
+  const modelsDir = resolveModelsDir();
   const safeName = path.basename(spec.fileName);
-  const resolved = path.resolve(MODELS_DIR, safeName);
-  if (!resolved.startsWith(MODELS_DIR + path.sep)) {
+  const resolved = path.resolve(modelsDir, safeName);
+  if (!resolved.startsWith(modelsDir + path.sep)) {
     throw new Error(`Resolved model path escapes allowed SakThai models directory.`);
   }
   return resolved;

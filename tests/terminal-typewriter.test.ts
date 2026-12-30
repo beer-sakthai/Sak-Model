@@ -133,4 +133,102 @@ describe("Live SSE agent terminal typewriter & stream status utilities", () => {
     assert.equal(halted.badgeLabel, "Stream Halted");
     assert.equal(halted.badgeTone, "copper");
   });
+
+  it("handles zero/clamped frame deltas and empty targets safely", () => {
+    const empty = advanceTypewriterProgress(0, 0, 16, 120);
+    assert.equal(empty.done, true);
+    assert.equal(empty.visibleCount, 0);
+
+    const zeroDelta = advanceTypewriterProgress(4.4, 20, 0, 120);
+    assert.equal(zeroDelta.done, false);
+    assert.equal(zeroDelta.visibleCount, 4);
+    assert.equal(zeroDelta.progress, 4.4);
+
+    // Huge delta (e.g. background tab sleep 5000ms) is clamped to 100ms
+    const clamped = advanceTypewriterProgress(0, 500, 5000, 100);
+    assert.equal(clamped.done, false);
+    assert.ok(clamped.progress < 100);
+  });
+
+  it("covers initializing, candidate_loaded, gguf_infer_start, evaluating, multi-case resets, and trace-ready states", () => {
+    const initStreaming = deriveTerminalStreamState(
+      [makeLog({ level: "agent", stage: "case_start", agent: "dream", caseId: "c1" })],
+      true
+    );
+    assert.equal(initStreaming.phase, "initializing");
+    assert.equal(initStreaming.badgeLabel, "Dispatching Cycle");
+    assert.equal(initStreaming.activeStageLabel, "01 Dream · SakThai");
+
+    const candidateStreaming = deriveTerminalStreamState(
+      [
+        makeLog({
+          level: "runtime",
+          stage: "candidate_loaded",
+          agent: "hope",
+          caseId: "c2",
+          tokenChunk: "Hope candidate output",
+          tokenCount: 9,
+        }),
+      ],
+      true
+    );
+    assert.equal(candidateStreaming.phase, "generating");
+    assert.equal(candidateStreaming.isGeneratingTokens, true);
+    assert.equal(candidateStreaming.badgeLabel, "Streaming Output");
+    assert.equal(candidateStreaming.liveTokenText, "Hope candidate output");
+
+    const evaluatingStreaming = deriveTerminalStreamState(
+      [
+        makeLog({
+          level: "runtime",
+          stage: "gguf_stream",
+          agent: "joy",
+          caseId: "c3",
+          detail: "Fallback detail preview",
+          tokenCount: 8,
+        }),
+        makeLog({
+          level: "runtime",
+          stage: "gguf_infer_done",
+          agent: "joy",
+          caseId: "c3",
+          detail: "Final joy output",
+          tokenCount: 15,
+        }),
+        makeLog({ level: "metric", stage: "case_scored", agent: "joy", caseId: "c3" }),
+      ],
+      true
+    );
+    assert.equal(evaluatingStreaming.phase, "evaluating");
+    assert.equal(evaluatingStreaming.badgeLabel, "Scoring Stage");
+    assert.equal(evaluatingStreaming.badgeTone, "silver");
+    assert.equal(evaluatingStreaming.liveTokenText, "Final joy output");
+    assert.equal(evaluatingStreaming.totalTokens, 15);
+
+    // Multi-case token buffer switches cleanly when caseId changes
+    const switchedCase = deriveTerminalStreamState(
+      [
+        makeLog({
+          level: "runtime",
+          stage: "gguf_stream",
+          agent: "dream",
+          caseId: "c1",
+          tokenChunk: "Old dream tokens",
+          tokenCount: 10,
+        }),
+        makeLog({
+          level: "runtime",
+          stage: "gguf_stream",
+          agent: "trust",
+          caseId: "c2",
+          tokenChunk: "Fresh trust tokens",
+          tokenCount: 5,
+        }),
+      ],
+      false
+    );
+    assert.equal(switchedCase.badgeLabel, "Trace Ready");
+    assert.equal(switchedCase.liveTokenText, "Fresh trust tokens");
+    assert.equal(switchedCase.totalTokens, 15);
+  });
 });

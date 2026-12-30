@@ -127,7 +127,7 @@ export async function runSemanticSearchPipeline(params: {
   };
 }
 
-function escapeXml(str: string): string {
+export function escapeXml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -136,7 +136,10 @@ function escapeXml(str: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function buildMetallicArchitectureSvg(title: string, nodes: Array<{ label: string; subtitle: string; tier: number }>) {
+export function buildMetallicArchitectureSvg(
+  title: string,
+  nodes: Array<{ label: string; subtitle: string; tier: number }>
+) {
   const safeTitle = escapeXml(title.slice(0, 68));
   const layers = [
     { tier: 0, name: "Input & Bilingual Prompt Layer", accent: "#D4AF37", y: 108 },
@@ -185,8 +188,10 @@ export async function generateVisualLayersPipeline(params: {
   prompt: string;
   mode?: "svg_layering" | "transparent_cutout" | "standard";
   aspectRatio?: string;
+  generateFn?: typeof generateWithSakthai;
 }) {
-  const result = await generateWithSakthai({
+  const runGenerate = params.generateFn ?? generateWithSakthai;
+  const result = await runGenerate({
     systemPrompt:
       "You are SakThai Architecture Designer. Given a diagram request, return ONLY valid JSON with keys: title (string) and nodes (array of 6 objects with label, subtitle, and tier 0, 1, or 2).",
     prompt: `Design a 3-tier system architecture diagram for:\n${params.prompt.trim()}\nReturn valid JSON only.`,
@@ -238,7 +243,9 @@ export async function analyzeDocumentPipeline(params: {
   sourceLabel: string;
   mode: string;
   question: string;
+  generateFn?: typeof generateWithSakthai;
 }) {
+  const runGenerate = params.generateFn ?? generateWithSakthai;
   let fileName = params.sourceLabel || "Document";
   let resolvedMime = "text/plain";
   let docText = params.rawText.trim();
@@ -265,7 +272,7 @@ export async function analyzeDocumentPipeline(params: {
   }
 
   if (params.mode === "structured") {
-    const inference = await generateWithSakthai({
+    const inference = await runGenerate({
       systemPrompt:
         "You are SakThai Document Extractor. Return ONLY a valid JSON object with keys: title, documentType, executiveSummary, keyPoints (array of strings), extractedMetrics (array of {label, value, context}), entities (array of strings), openQuestions (array of strings).",
       prompt: `Document "${fileName}":\n${excerpt}\n\nInstruction: ${
@@ -319,7 +326,7 @@ export async function analyzeDocumentPipeline(params: {
       ? `Document "${fileName}":\n${excerpt}\n\nAnswer this question strictly using the document above:\n${params.question}`
       : `Document "${fileName}":\n${excerpt}\n\nWrite a clear, concise markdown technical summary covering key takeaways, model/architecture details, and notable metrics.`;
 
-  const inference = await generateWithSakthai({
+  const inference = await runGenerate({
     systemPrompt:
       "You are SakThai Research Analyst running locally with zero external APIs. Ground every claim strictly in the provided document.",
     prompt: promptText,
@@ -346,7 +353,9 @@ interface RubricQuestionInput {
 export async function evaluateDecisionRubricPipeline(params: {
   inputText?: string;
   questions: Record<string, unknown>;
+  generateFn?: typeof generateWithSakthai;
 }) {
+  const runGenerate = params.generateFn ?? generateWithSakthai;
   const text = (params.inputText || "").trim();
   const entries = Object.entries(params.questions) as Array<[string, RubricQuestionInput]>;
 
@@ -358,7 +367,7 @@ export async function evaluateDecisionRubricPipeline(params: {
     })
     .join("\n");
 
-  const inference = await generateWithSakthai({
+  const inference = await runGenerate({
     systemPrompt:
       "You are SakThai Rubric Judge. Return ONLY a valid JSON object mapping each requested question key to its answer: for noul return {\"value\": true|false, \"confidence\": 0.85}; for choice return {\"choice\": \"<optionKey>\", \"confidence\": 0.85}; for score return {\"score\": 0..4, \"confidence\": 0.85}.",
     prompt: `Input to evaluate:\n${text.slice(0, 3000)}\n\nRubric Questions:\n${questionSpecText}\n\nReturn valid JSON only.`,
@@ -464,12 +473,17 @@ export async function evaluateDecisionRubricPipeline(params: {
   };
 }
 
-export async function runDeepReasoningPipeline(params: { prompt: string; context?: string }) {
+export async function runDeepReasoningPipeline(params: {
+  prompt: string;
+  context?: string;
+  generateFn?: typeof generateWithSakthai;
+}) {
+  const runGenerate = params.generateFn ?? generateWithSakthai;
   const fullPrompt = params.context?.trim()
     ? `Context:\n${params.context.trim().slice(0, 2200)}\n\nQuestion:\n${params.prompt.trim()}\n\nRespond with a brief <thought>...</thought> reasoning trace followed by your structured engineering answer.`
     : `Question:\n${params.prompt.trim()}\n\nRespond with a brief <thought>...</thought> reasoning trace followed by your structured engineering answer.`;
 
-  const inference = await generateWithSakthai({
+  const inference = await runGenerate({
     systemPrompt:
       "You are SakThai Principal Fine-Tuning Architect advising on Qwen2.5 tool-calling models (SakThai Context), PEFT LoRA / QLoRA recipes, GGUF edge quantization, and House of Sak multi-agent orchestration (Dream, Hope, Care, Joy, Trust, Growth). Give concrete hyperparameters, trade-offs, and verification steps.",
     prompt: fullPrompt,
@@ -755,6 +769,7 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
   executeLiveSakthai?: boolean;
   signal?: AbortSignal;
   onLog?: (event: BenchmarkLogEvent) => void;
+  generateFn?: typeof generateWithSakthai;
   testCases: Array<{
     id: string;
     agent: "dream" | "hope" | "care" | "joy" | "trust" | "growth";
@@ -902,7 +917,8 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
         pendingChunk = "";
       };
 
-      const live = await generateWithSakthai({
+      const runGenerate = params.generateFn ?? generateWithSakthai;
+      const live = await runGenerate({
         systemPrompt: `You are House of Sak "${tc.agent}" agent powered by SakThai. Respond concisely in the user's language and emit a valid <tool_call>{"name":"${tc.expectedTool}","arguments":{...}}</tool_call> block.`,
         prompt: tc.prompt,
         maxTokens: 160,

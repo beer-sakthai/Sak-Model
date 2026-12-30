@@ -8,6 +8,20 @@ marked.setOptions({
   breaks: true,
 });
 
+export function stripYamlFrontmatter(value: string): string {
+  return value.replace(/^---[\s\S]*?---\r?\n/, "");
+}
+
+export function renderSanitizedMarkdown(
+  value: string | null | undefined,
+  sanitizeFn: (dirtyHtml: string) => string = (html) => DOMPurify.sanitize(html)
+): string {
+  if (!value) return "";
+  const stripped = stripYamlFrontmatter(value);
+  const rawHtml = marked.parse(stripped, { async: false });
+  return sanitizeFn(typeof rawHtml === "string" ? rawHtml : "");
+}
+
 @Pipe({
   name: "markdown",
   standalone: true,
@@ -17,9 +31,7 @@ export class MarkdownPipe implements PipeTransform {
 
   transform(value: string | null | undefined): SafeHtml {
     if (!value) return "";
-    const stripped = value.replace(/^---[\s\S]*?---\n/, "");
-    const rawHtml = marked.parse(stripped, { async: false });
-    const cleanHtml = DOMPurify.sanitize(typeof rawHtml === "string" ? rawHtml : "");
+    const cleanHtml = renderSanitizedMarkdown(value);
     return this.sanitizer.bypassSecurityTrustHtml(cleanHtml);
   }
 }
