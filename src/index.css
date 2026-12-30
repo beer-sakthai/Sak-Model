@@ -349,3 +349,193 @@
   }
 }
 
+/* Live SSE Agent Terminal — Metallic Glow Status Badges & Smooth Typewriter Caret */
+@keyframes terminalCaretBlink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0.14;
+  }
+}
+
+@keyframes terminalGlowRipple {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.45);
+  }
+}
+
+@keyframes terminalBadgeBreathe {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes terminalRowReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes terminalTokenSheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.terminal-glow-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.22rem 0.62rem;
+  border-radius: 6px;
+  border: 1px solid #2c2c34;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.terminal-glow-badge--gold {
+  color: #f0d37a;
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.2), rgba(26, 22, 11, 0.94));
+  border-color: rgba(229, 193, 88, 0.62);
+  box-shadow:
+    0 0 18px rgba(212, 175, 55, 0.3),
+    0 0 6px rgba(240, 211, 122, 0.18),
+    inset 0 1px 0 rgba(240, 211, 122, 0.28);
+}
+
+.terminal-glow-badge--silver {
+  color: #ececef;
+  background: linear-gradient(180deg, rgba(192, 194, 201, 0.18), rgba(22, 23, 27, 0.94));
+  border-color: rgba(192, 194, 201, 0.54);
+  box-shadow:
+    0 0 16px rgba(192, 194, 201, 0.22),
+    inset 0 1px 0 rgba(236, 236, 239, 0.24);
+}
+
+.terminal-glow-badge--copper {
+  color: #e6ac80;
+  background: linear-gradient(180deg, rgba(184, 115, 51, 0.22), rgba(33, 21, 13, 0.94));
+  border-color: rgba(214, 142, 92, 0.58);
+  box-shadow:
+    0 0 16px rgba(184, 115, 51, 0.28),
+    inset 0 1px 0 rgba(230, 172, 128, 0.24);
+}
+
+.terminal-glow-badge--active {
+  animation: terminalBadgeBreathe 1.9s ease-in-out infinite;
+}
+
+.terminal-glow-badge--settled {
+  background: rgba(16, 16, 20, 0.85);
+  border-color: #2a2a32;
+  color: #b5b7c0;
+  box-shadow: none;
+}
+
+.terminal-glow-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.terminal-glow-dot--gold {
+  background-color: #f0d37a;
+  box-shadow: 0 0 9px rgba(240, 211, 122, 0.85);
+}
+
+.terminal-glow-dot--silver {
+  background-color: #ececef;
+  box-shadow: 0 0 8px rgba(236, 236, 239, 0.72);
+}
+
+.terminal-glow-dot--copper {
+  background-color: #d68e5c;
+  box-shadow: 0 0 8px rgba(214, 142, 92, 0.8);
+}
+
+.terminal-glow-dot--pulsing::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: terminalGlowRipple 1.45s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.terminal-typewriter-caret {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  border-radius: 1.5px;
+  background: linear-gradient(180deg, #f0d37a, #d4af37);
+  box-shadow: 0 0 10px rgba(240, 211, 122, 0.65);
+  animation: terminalCaretBlink 0.78s steps(2, start) infinite;
+}
+
+.terminal-row-enter {
+  animation: terminalRowReveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.terminal-row-streaming {
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.08), rgba(212, 175, 55, 0.02) 60%, transparent);
+}
+
+.terminal-token-ribbon {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(22, 19, 12, 0.9), rgba(10, 10, 13, 0.98));
+  border-bottom: 1px solid rgba(212, 175, 55, 0.24);
+}
+
+.terminal-token-ribbon-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, #f0d37a, #c0c2c9, transparent);
+  animation: terminalTokenSheen 2.2s linear infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal-glow-badge--active,
+  .terminal-glow-dot--pulsing::after,
+  .terminal-typewriter-caret,
+  .terminal-row-enter,
+  .terminal-token-ribbon-sheen {
+    animation: none !important;
+  }
+}
+
+

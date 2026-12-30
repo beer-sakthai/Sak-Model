@@ -5,6 +5,7 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   ViewChild,
@@ -18,6 +19,13 @@ import type {
   HouseOfSakAgentId,
   HouseOfSakBenchmarkResult,
 } from "../../types/studio";
+import {
+  type TerminalBadgeTone,
+  advanceTypewriterProgress,
+  countGraphemes,
+  deriveTerminalStreamState,
+  sliceTypewriterText,
+} from "../utils/terminal-typewriter";
 
 type TerminalViewMode = "stream" | "diff";
 type LevelFilter = "all" | "agent" | "runtime" | "metric" | "alerts";
@@ -59,6 +67,13 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
   { id: "growth", label: "Growth" },
 ];
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 @Component({
   selector: "app-benchmark-terminal",
   standalone: true,
@@ -68,23 +83,34 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
       <div class="metallic-hairline"></div>
       <!-- Terminal Header Bar -->
       <div class="px-4 sm:px-5 py-3.5 bg-[#121216] border-b border-[#26262C] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs">
           <div class="flex items-center gap-2.5">
             <span class="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
               <span class="w-2 h-2 rounded-full bg-[#D4AF37]"></span>
               <span class="w-2 h-2 rounded-full bg-[#C0C2C9]"></span>
               <span class="w-2 h-2 rounded-full bg-[#B87333]"></span>
             </span>
-            @if (streaming) {
-              <span
-                class="w-2 h-2 rounded-full bg-[var(--accent-bright)] animate-pulse shrink-0"
-                aria-hidden="true"
-              ></span>
-            }
             <h2 class="text-sm font-semibold text-[#ECECEF]">
               Live Execution Terminal
             </h2>
           </div>
+
+          <!-- Glowing Live Stream Status Badge -->
+          <span
+            [class]="statusBadgeClasses()"
+            role="status"
+            aria-live="polite"
+          >
+            <span [class]="statusDotClasses()" aria-hidden="true"></span>
+            <span>{{ activeBadgeLabel() }}</span>
+          </span>
+
+          <!-- Active Sak Cycle Stage Glowing Badge (shown while streaming / typing) -->
+          @if (isVisuallyStreaming() && streamStatus().activeStageLabel) {
+            <span [class]="stageBadgeClasses(streamStatus().activeStageTone)">
+              <span>{{ streamStatus().activeStageLabel }}</span>
+            </span>
+          }
 
           <!-- Terminal View Switcher: Live Stream | Regression Diff -->
           <div class="inline-flex items-center gap-0.5 p-0.5 bg-[#0A0A0D] border border-[#26262C] rounded-lg">
@@ -136,6 +162,14 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
           }
 
           @if (viewMode() === 'stream') {
+            <button
+              type="button"
+              (click)="toggleTypewriterMode()"
+              class="px-2.5 py-1.5 text-xs font-mono text-[#B5B7C0] bg-[#0B0B0D] border border-[#26262C] hover:border-[var(--accent)] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              title="Toggle smooth typewriter animation or instant reveal"
+            >
+              Type: {{ typewriterEnabled() ? 'Smooth' : 'Instant' }}
+            </button>
             <button
               type="button"
               (click)="autoScroll.set(!autoScroll())"
@@ -252,6 +286,56 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
           />
         </div>
 
+        <!-- Live Model Token Generation Ribbon (Typewriter Stream Preview) -->
+        @if (showTokenRibbon()) {
+          <div class="terminal-token-ribbon px-4 sm:px-5 py-3">
+            @if (isTokenRibbonTyping() || streamStatus().isGeneratingTokens) {
+              <div class="terminal-token-ribbon-sheen" aria-hidden="true"></div>
+            }
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span [class]="tokenRibbonBadgeClasses()">
+                  <span [class]="tokenRibbonDotClasses()" aria-hidden="true"></span>
+                  <span>
+                    {{
+                      streamStatus().liveTokenSource === 'gguf'
+                        ? (isTokenRibbonTyping() || streamStatus().isGeneratingTokens ? 'Live GGUF Token Stream' : 'GGUF Output Captured')
+                        : (isTokenRibbonTyping() || streamStatus().isGeneratingTokens ? 'Streaming Model Output' : 'Latest Model Output')
+                    }}
+                  </span>
+                </span>
+                @if (streamStatus().activeStageLabel) {
+                  <span class="font-mono text-[11px] text-[#C5C7D0]">
+                    {{ streamStatus().activeStageLabel }}
+                  </span>
+                }
+              </div>
+
+              <div class="flex items-center gap-3 font-mono text-[11px] tabular-nums">
+                @if (streamStatus().totalTokens > 0) {
+                  <span class="text-[#F0D37A]">
+                    {{ streamStatus().totalTokens }} tok
+                  </span>
+                }
+                @if (streamStatus().tokensPerSec) {
+                  <span class="text-[#C0C2C9]">
+                    {{ streamStatus().tokensPerSec }} tok/s
+                  </span>
+                }
+                @if (streamStatus().completedCases > 0) {
+                  <span class="text-[#8E919B]">
+                    {{ streamStatus().completedCases }} scored
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="font-mono text-xs leading-relaxed text-[#ECECEF] bg-[#070709]/90 border border-[#25252D] rounded-lg px-3.5 py-2.5 max-h-[110px] overflow-y-auto whitespace-pre-wrap break-words">
+              <span>{{ visibleTokenText() }}</span>@if (isTokenRibbonTyping() || streamStatus().isGeneratingTokens) {<span class="terminal-typewriter-caret" aria-hidden="true"></span>}
+            </div>
+          </div>
+        }
+
         <!-- Streaming Log Viewport -->
         <div
           #scrollContainer
@@ -274,11 +358,7 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
             @for (ev of filteredLogs(); track ev.id) {
               <div
                 (click)="ev.detail ? toggleRow(ev.id) : null"
-                [class]="
-                  ev.detail
-                    ? 'px-4 sm:px-5 py-2 hover:bg-[#111116] transition-colors cursor-pointer'
-                    : 'px-4 sm:px-5 py-2 hover:bg-[#111116] transition-colors'
-                "
+                [class]="rowContainerClass(ev)"
               >
                 <div class="flex items-start gap-2.5 sm:gap-3">
                   <span class="text-[#6B6E78] tabular-nums shrink-0 w-[62px]">
@@ -289,12 +369,12 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
                     {{ ev.level }}
                   </span>
 
-                  <span class="text-[#8E919B] shrink-0 w-[104px] truncate hidden sm:inline">
+                  <span class="text-[#8E919B] shrink-0 w-[108px] truncate hidden sm:inline">
                     {{ ev.stage }}
                   </span>
 
                   @if (ev.agent) {
-                    <span class="text-[var(--accent)] shrink-0 w-[54px] capitalize">
+                    <span [class]="agentCellClass(ev)">
                       {{ ev.agent }}
                     </span>
                   } @else {
@@ -302,8 +382,14 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
                   }
 
                   <span class="text-[#ECECEF] flex-1 min-w-0 break-words">
-                    {{ ev.message }}
+                    <span>{{ visibleMessageFor(ev) }}</span>@if (isRowActivelyTyping(ev.id)) {<span class="terminal-typewriter-caret" aria-hidden="true"></span>}
                   </span>
+
+                  @if (ev.stage === 'gguf_stream' && ev.tokenCount) {
+                    <span class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-[#1A160B] border border-[#D4AF37]/40 text-[10px] text-[#F0D37A] tabular-nums shrink-0">
+                      {{ ev.tokenCount }} tok
+                    </span>
+                  }
 
                   @if (ev.detail) {
                     <span class="text-[#7D808A] shrink-0 text-[11px] select-none">
@@ -511,7 +597,7 @@ const AGENT_OPTIONS: Array<{ id: AgentFilter; label: string }> = [
     </section>
   `,
 })
-export class BenchmarkTerminalComponent implements OnChanges {
+export class BenchmarkTerminalComponent implements OnChanges, OnDestroy {
   @Input() logs: BenchmarkLogEvent[] = [];
   @Input() streaming = false;
   @Input() activeModel = "";
@@ -528,6 +614,7 @@ export class BenchmarkTerminalComponent implements OnChanges {
 
   readonly viewMode = signal<TerminalViewMode>("stream");
   readonly logsSignal = signal<BenchmarkLogEvent[]>([]);
+  readonly streamingSignal = signal<boolean>(false);
   readonly savedRunsSignal = signal<HouseOfSakBenchmarkResult[]>([]);
   readonly levelFilter = signal<LevelFilter>("all");
   readonly agentFilter = signal<AgentFilter>("all");
@@ -540,6 +627,68 @@ export class BenchmarkTerminalComponent implements OnChanges {
   readonly expandedIds = signal<Set<string>>(new Set());
   readonly copied = signal<boolean>(false);
   readonly diffCopied = signal<boolean>(false);
+  readonly typewriterEnabled = signal<boolean>(!prefersReducedMotion());
+
+  // Typewriter animation reactive state
+  private readonly rowRevealMap = signal<Record<string, number>>({});
+  readonly activeTypingRowId = signal<string | null>(null);
+  private readonly tokenVisibleUnits = signal<number>(0);
+
+  // Internal animation bookkeeping (non-reactive for zero GC churn per rAF frame)
+  private readonly seenLogIds = new Set<string>();
+  private readonly rowProgressMap = new Map<string, number>();
+  private readonly rowTargetLengthMap = new Map<string, number>();
+  private readonly typingQueue: string[] = [];
+  private currentTokenText = "";
+  private currentTokenCaseKey: string | null = null;
+  private tokenProgress = 0;
+  private tokenTargetLength = 0;
+  private rafId: number | null = null;
+  private lastFrameMs = 0;
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  private diffCopiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly streamStatus = computed(() =>
+    deriveTerminalStreamState(this.logsSignal(), this.streamingSignal())
+  );
+
+  readonly isTokenRibbonTyping = computed(() => {
+    if (!this.typewriterEnabled()) return false;
+    const text = this.streamStatus().liveTokenText;
+    if (!text) return false;
+    return this.tokenVisibleUnits() < countGraphemes(text);
+  });
+
+  readonly isVisuallyStreaming = computed(() => {
+    return (
+      this.streamingSignal() ||
+      this.activeTypingRowId() !== null ||
+      this.isTokenRibbonTyping()
+    );
+  });
+
+  readonly showTokenRibbon = computed(() => {
+    return (
+      this.viewMode() === "stream" &&
+      this.streamStatus().liveTokenText.trim().length > 0
+    );
+  });
+
+  readonly visibleTokenText = computed(() => {
+    const full = this.streamStatus().liveTokenText;
+    if (!full) return "";
+    if (!this.typewriterEnabled()) return full;
+    return sliceTypewriterText(full, this.tokenVisibleUnits());
+  });
+
+  readonly activeBadgeLabel = computed(() => {
+    const status = this.streamStatus();
+    if (status.isActive) return status.badgeLabel;
+    if (this.isTokenRibbonTyping() || this.activeTypingRowId() !== null) {
+      return status.liveTokenSource === "gguf" ? "Streaming Tokens" : "Streaming Output";
+    }
+    return status.badgeLabel;
+  });
 
   readonly latestElapsedMs = computed(() => {
     const list = this.logsSignal();
@@ -674,20 +823,317 @@ export class BenchmarkTerminalComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes["logs"]) {
-      this.logsSignal.set(this.logs ?? []);
-      if (this.autoScroll() && this.viewMode() === "stream") {
-        queueMicrotask(() => {
-          const el = this.scrollContainer?.nativeElement;
-          if (el) {
-            el.scrollTop = el.scrollHeight;
-          }
-        });
-      }
+    if (changes["streaming"]) {
+      this.streamingSignal.set(Boolean(this.streaming));
     }
+
+    if (changes["logs"]) {
+      const incoming = this.logs ?? [];
+      this.logsSignal.set(incoming);
+      this.ingestLogsForTypewriter(incoming);
+      this.scrollToBottomIfFollowing();
+    }
+
     if (changes["savedRuns"]) {
       this.savedRunsSignal.set(this.savedRuns ?? []);
     }
+  }
+
+  ngOnDestroy(): void {
+    this.stopAnimationLoop();
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    if (this.diffCopiedTimer) clearTimeout(this.diffCopiedTimer);
+  }
+
+  toggleTypewriterMode(): void {
+    const next = !this.typewriterEnabled();
+    this.typewriterEnabled.set(next);
+    if (!next) {
+      this.flushAllPendingTypewriter();
+    }
+  }
+
+  statusBadgeClasses(): string {
+    const status = this.streamStatus();
+    const glowing = this.isVisuallyStreaming();
+    if (glowing) {
+      const tone: TerminalBadgeTone = status.isActive ? status.badgeTone : "gold";
+      return `terminal-glow-badge terminal-glow-badge--${tone} terminal-glow-badge--active`;
+    }
+    if (status.phase === "error") {
+      return "terminal-glow-badge terminal-glow-badge--copper";
+    }
+    return "terminal-glow-badge terminal-glow-badge--settled";
+  }
+
+  statusDotClasses(): string {
+    const status = this.streamStatus();
+    const glowing = this.isVisuallyStreaming();
+    if (glowing) {
+      const tone: TerminalBadgeTone = status.isActive ? status.badgeTone : "gold";
+      return `terminal-glow-dot terminal-glow-dot--${tone} terminal-glow-dot--pulsing`;
+    }
+    if (status.phase === "error") {
+      return "terminal-glow-dot terminal-glow-dot--copper";
+    }
+    if (status.phase === "complete") {
+      return "terminal-glow-dot terminal-glow-dot--silver";
+    }
+    return "w-1.5 h-1.5 rounded-full bg-[#6B6E78] shrink-0";
+  }
+
+  stageBadgeClasses(tone: TerminalBadgeTone): string {
+    return `terminal-glow-badge terminal-glow-badge--${tone}`;
+  }
+
+  tokenRibbonBadgeClasses(): string {
+    const active = this.isTokenRibbonTyping() || this.streamStatus().isGeneratingTokens;
+    return active
+      ? "terminal-glow-badge terminal-glow-badge--gold terminal-glow-badge--active"
+      : "terminal-glow-badge terminal-glow-badge--settled";
+  }
+
+  tokenRibbonDotClasses(): string {
+    const active = this.isTokenRibbonTyping() || this.streamStatus().isGeneratingTokens;
+    return active
+      ? "terminal-glow-dot terminal-glow-dot--gold terminal-glow-dot--pulsing"
+      : "terminal-glow-dot terminal-glow-dot--silver";
+  }
+
+  rowContainerClass(ev: BenchmarkLogEvent): string {
+    const base = "px-4 sm:px-5 py-2 hover:bg-[#111116] transition-colors terminal-row-enter";
+    const pointer = ev.detail ? " cursor-pointer" : "";
+    const active =
+      this.isRowActivelyTyping(ev.id) ||
+      (this.streamingSignal() && ev.stage === "gguf_stream" && this.logsSignal()[this.logsSignal().length - 1]?.id === ev.id)
+        ? " terminal-row-streaming"
+        : "";
+    return `${base}${pointer}${active}`;
+  }
+
+  agentCellClass(ev: BenchmarkLogEvent): string {
+    const isCurrent = this.isRowActivelyTyping(ev.id);
+    return isCurrent
+      ? "text-[#F0D37A] font-semibold shrink-0 w-[54px] capitalize"
+      : "text-[var(--accent)] shrink-0 w-[54px] capitalize";
+  }
+
+  visibleMessageFor(ev: BenchmarkLogEvent): string {
+    if (!this.typewriterEnabled()) {
+      return ev.message;
+    }
+    const revealed = this.rowRevealMap()[ev.id];
+    if (revealed === undefined) {
+      return ev.message;
+    }
+    return sliceTypewriterText(ev.message, revealed);
+  }
+
+  isRowActivelyTyping(id: string): boolean {
+    return this.typewriterEnabled() && this.activeTypingRowId() === id;
+  }
+
+  private ingestLogsForTypewriter(incoming: BenchmarkLogEvent[]): void {
+    if (incoming.length === 0) {
+      this.resetTypewriterState();
+      return;
+    }
+
+    // If a brand new stream started (logs cleared/replaced with different first ID), reset state
+    const firstId = incoming[0].id;
+    if (this.seenLogIds.size > 0 && !this.seenLogIds.has(firstId)) {
+      this.resetTypewriterState();
+    }
+
+    const animateIncoming = this.typewriterEnabled() && (this.streamingSignal() || this.seenLogIds.size > 0 || incoming.length <= 24);
+    const nextRevealSnapshot: Record<string, number> = { ...this.rowRevealMap() };
+    let queuedAny = false;
+
+    for (const ev of incoming) {
+      if (this.seenLogIds.has(ev.id)) continue;
+      this.seenLogIds.add(ev.id);
+
+      const totalUnits = countGraphemes(ev.message);
+      this.rowTargetLengthMap.set(ev.id, totalUnits);
+
+      if (animateIncoming && totalUnits > 0) {
+        this.rowProgressMap.set(ev.id, 0);
+        nextRevealSnapshot[ev.id] = 0;
+        this.typingQueue.push(ev.id);
+        queuedAny = true;
+      } else {
+        this.rowProgressMap.set(ev.id, totalUnits);
+        nextRevealSnapshot[ev.id] = totalUnits;
+      }
+    }
+
+    this.rowRevealMap.set(nextRevealSnapshot);
+
+    // Sync live token ribbon target
+    const status = this.streamStatus();
+    const nextTokenText = status.liveTokenText;
+    const nextCaseKey = status.activeCaseId ?? status.activeStage ?? null;
+
+    if (!nextTokenText) {
+      this.currentTokenText = "";
+      this.currentTokenCaseKey = null;
+      this.tokenProgress = 0;
+      this.tokenTargetLength = 0;
+      this.tokenVisibleUnits.set(0);
+    } else {
+      const targetLen = countGraphemes(nextTokenText);
+      const isContinuation =
+        this.currentTokenCaseKey === nextCaseKey &&
+        this.currentTokenText.length > 0 &&
+        nextTokenText.startsWith(this.currentTokenText);
+
+      this.currentTokenCaseKey = nextCaseKey;
+      this.currentTokenText = nextTokenText;
+      this.tokenTargetLength = targetLen;
+
+      if (!this.typewriterEnabled()) {
+        this.tokenProgress = targetLen;
+        this.tokenVisibleUnits.set(targetLen);
+      } else if (!isContinuation) {
+        this.tokenProgress = 0;
+        this.tokenVisibleUnits.set(0);
+        queuedAny = true;
+      } else if (this.tokenProgress < targetLen) {
+        queuedAny = true;
+      }
+    }
+
+    if (queuedAny && this.typewriterEnabled()) {
+      this.ensureAnimationLoop();
+    }
+  }
+
+  private ensureAnimationLoop(): void {
+    if (this.rafId !== null) return;
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
+      this.flushAllPendingTypewriter();
+      return;
+    }
+
+    this.lastFrameMs = performance.now();
+    const tick = (now: number) => {
+      const deltaMs = Math.max(0, now - this.lastFrameMs);
+      this.lastFrameMs = now;
+
+      let workRemaining = false;
+
+      // 1. Advance queued SSE log row typewriter sequentially
+      while (this.typingQueue.length > 0) {
+        const headId = this.typingQueue[0];
+        const target = this.rowTargetLengthMap.get(headId) ?? 0;
+        const current = this.rowProgressMap.get(headId) ?? 0;
+
+        if (current >= target) {
+          this.typingQueue.shift();
+          continue;
+        }
+
+        // Speed up slightly when multiple rows are queued behind the active row
+        const queueBoost = Math.min(280, Math.max(0, this.typingQueue.length - 1) * 42);
+        const step = advanceTypewriterProgress(current, target, deltaMs, 155 + queueBoost);
+        this.rowProgressMap.set(headId, step.progress);
+
+        this.rowRevealMap.update((prev) => ({
+          ...prev,
+          [headId]: step.visibleCount,
+        }));
+
+        if (step.done) {
+          this.typingQueue.shift();
+        } else {
+          this.activeTypingRowId.set(headId);
+          workRemaining = true;
+        }
+        break;
+      }
+
+      if (this.typingQueue.length === 0) {
+        if (this.activeTypingRowId() !== null) {
+          this.activeTypingRowId.set(null);
+        }
+      } else if (!workRemaining) {
+        this.activeTypingRowId.set(this.typingQueue[0] ?? null);
+        workRemaining = true;
+      }
+
+      // 2. Advance live model token generation ribbon smoothly
+      if (this.tokenTargetLength > 0 && this.tokenProgress < this.tokenTargetLength) {
+        const tokenStep = advanceTypewriterProgress(
+          this.tokenProgress,
+          this.tokenTargetLength,
+          deltaMs,
+          125
+        );
+        this.tokenProgress = tokenStep.progress;
+        this.tokenVisibleUnits.set(tokenStep.visibleCount);
+        if (!tokenStep.done) {
+          workRemaining = true;
+        }
+      }
+
+      this.scrollToBottomIfFollowing();
+
+      if (workRemaining && this.typewriterEnabled()) {
+        this.rafId = window.requestAnimationFrame(tick);
+      } else {
+        this.rafId = null;
+      }
+    };
+
+    this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private flushAllPendingTypewriter(): void {
+    this.stopAnimationLoop();
+    this.typingQueue.length = 0;
+    this.activeTypingRowId.set(null);
+
+    const fullMap: Record<string, number> = {};
+    for (const [id, target] of this.rowTargetLengthMap.entries()) {
+      this.rowProgressMap.set(id, target);
+      fullMap[id] = target;
+    }
+    this.rowRevealMap.set(fullMap);
+
+    this.tokenProgress = this.tokenTargetLength;
+    this.tokenVisibleUnits.set(this.tokenTargetLength);
+  }
+
+  private resetTypewriterState(): void {
+    this.stopAnimationLoop();
+    this.seenLogIds.clear();
+    this.rowProgressMap.clear();
+    this.rowTargetLengthMap.clear();
+    this.typingQueue.length = 0;
+    this.rowRevealMap.set({});
+    this.activeTypingRowId.set(null);
+    this.currentTokenText = "";
+    this.currentTokenCaseKey = null;
+    this.tokenProgress = 0;
+    this.tokenTargetLength = 0;
+    this.tokenVisibleUnits.set(0);
+  }
+
+  private stopAnimationLoop(): void {
+    if (this.rafId !== null && typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(this.rafId);
+    }
+    this.rafId = null;
+  }
+
+  private scrollToBottomIfFollowing(): void {
+    if (!this.autoScroll() || this.viewMode() !== "stream") return;
+    queueMicrotask(() => {
+      const el = this.scrollContainer?.nativeElement;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    });
   }
 
   shortModel(id: string): string {
@@ -743,6 +1189,7 @@ export class BenchmarkTerminalComponent implements OnChanges {
 
   handleClear(): void {
     this.expandedIds.set(new Set());
+    this.resetTypewriterState();
     this.clearLogs.emit();
   }
 
@@ -777,7 +1224,8 @@ export class BenchmarkTerminalComponent implements OnChanges {
     try {
       await navigator.clipboard.writeText(text);
       this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 1800);
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 1800);
     } catch {
       // Clipboard API unavailable in restricted context
     }
@@ -801,7 +1249,8 @@ export class BenchmarkTerminalComponent implements OnChanges {
     try {
       await navigator.clipboard.writeText(text);
       this.diffCopied.set(true);
-      setTimeout(() => this.diffCopied.set(false), 1800);
+      if (this.diffCopiedTimer) clearTimeout(this.diffCopiedTimer);
+      this.diffCopiedTimer = setTimeout(() => this.diffCopied.set(false), 1800);
     } catch {
       // Clipboard API unavailable in restricted context
     }

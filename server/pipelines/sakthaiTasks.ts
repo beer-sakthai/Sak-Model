@@ -743,6 +743,9 @@ export interface BenchmarkLogEvent {
   caseId?: string;
   message: string;
   detail?: string;
+  tokenChunk?: string;
+  tokenCount?: number;
+  tokensPerSec?: number;
 }
 
 export async function runHouseOfSakAgentBenchmarkPipeline(params: {
@@ -784,6 +787,9 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
       agent?: "dream" | "hope" | "care" | "joy" | "trust" | "growth";
       caseId?: string;
       detail?: string;
+      tokenChunk?: string;
+      tokenCount?: number;
+      tokensPerSec?: number;
     }
   ) => {
     params.onLog?.({
@@ -796,6 +802,9 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
       caseId: extra?.caseId,
       message,
       detail: extra?.detail,
+      tokenChunk: extra?.tokenChunk,
+      tokenCount: extra?.tokenCount,
+      tokensPerSec: extra?.tokensPerSec,
     });
   };
 
@@ -866,24 +875,49 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
         { agent: tc.agent, caseId: tc.id }
       );
       let chunkCounter = 0;
+      let pendingChunk = "";
+      let streamedPreview = "";
+      const inferStartMs = performance.now();
+
+      const flushTokenChunk = () => {
+        if (!pendingChunk) return;
+        const elapsedSec = Math.max(0.05, (performance.now() - inferStartMs) / 1000);
+        const liveTps = Number((chunkCounter / elapsedSec).toFixed(1));
+        const compactSnippet = pendingChunk.replace(/\s+/g, " ").trim().slice(0, 72);
+        emitLog(
+          "runtime",
+          "gguf_stream",
+          compactSnippet
+            ? `Streaming tokens (${chunkCounter} tok · ${liveTps} tok/s) ▸ ${compactSnippet}`
+            : `Streaming local SakThai tokens (${chunkCounter} tok · ${liveTps} tok/s)...`,
+          {
+            agent: tc.agent,
+            caseId: tc.id,
+            tokenChunk: pendingChunk,
+            tokenCount: chunkCounter,
+            tokensPerSec: liveTps,
+            detail: streamedPreview.slice(-480),
+          }
+        );
+        pendingChunk = "";
+      };
+
       const live = await generateWithSakthai({
         systemPrompt: `You are House of Sak "${tc.agent}" agent powered by SakThai. Respond concisely in the user's language and emit a valid <tool_call>{"name":"${tc.expectedTool}","arguments":{...}}</tool_call> block.`,
         prompt: tc.prompt,
         maxTokens: 160,
         temperature: 0.25,
         signal: params.signal,
-        onToken: () => {
+        onToken: (chunk) => {
           chunkCounter += 1;
-          if (chunkCounter % 24 === 0) {
-            emitLog(
-              "runtime",
-              "gguf_stream",
-              `Streaming local SakThai tokens (${chunkCounter} chunks emitted)...`,
-              { agent: tc.agent, caseId: tc.id }
-            );
+          pendingChunk += chunk;
+          streamedPreview = `${streamedPreview}${chunk}`.slice(-1200);
+          if (chunkCounter % 6 === 0 || pendingChunk.length >= 28 || pendingChunk.includes("\n")) {
+            flushTokenChunk();
           }
         },
       });
+      flushTokenChunk();
       sakthaiText = live.text;
       sakthaiLatencyMs = live.latencyMs;
       emitLog(
@@ -893,17 +927,22 @@ export async function runHouseOfSakAgentBenchmarkPipeline(params: {
         {
           agent: tc.agent,
           caseId: tc.id,
+          tokenCount: live.tokensGenerated,
+          tokensPerSec: live.tokensPerSec,
           detail: sakthaiText.slice(0, 600),
         }
       );
     } else {
+      const estimatedTokens = Math.max(1, Math.ceil(sakthaiText.length / 4));
       emitLog(
         "runtime",
         "candidate_loaded",
-        `Loaded candidate output (${sakthaiText.length} chars) · baseline (${tc.baselineResponse.length} chars)`,
+        `Loaded candidate output (${sakthaiText.length} chars · ~${estimatedTokens} tok) · baseline (${tc.baselineResponse.length} chars)`,
         {
           agent: tc.agent,
           caseId: tc.id,
+          tokenChunk: sakthaiText.slice(0, 320),
+          tokenCount: estimatedTokens,
           detail: sakthaiText.slice(0, 480),
         }
       );

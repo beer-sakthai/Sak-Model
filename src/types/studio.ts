@@ -255,6 +255,9 @@ export interface BenchmarkLogEvent {
   caseId?: string;
   message: string;
   detail?: string;
+  tokenChunk?: string;
+  tokenCount?: number;
+  tokensPerSec?: number;
 }
 
 export interface ModelComparisonSpec {
