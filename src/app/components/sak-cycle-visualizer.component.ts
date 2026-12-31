@@ -25,6 +25,12 @@ import {
   type SakCycleStageDetail,
 } from "../utils/sak-cycle";
 import type { HouseOfSakAgentId } from "../../types/studio";
+import { DreamBlueprintModalComponent } from "./dream-blueprint-modal.component";
+import { HopePipelinePanelComponent } from "./hope-pipeline-panel.component";
+import { CareAlignmentPanelComponent } from "./care-alignment-panel.component";
+import { JoyRlModalComponent } from "./joy-rl-modal.component";
+import { TrustProvenancePanelComponent } from "./trust-provenance-panel.component";
+import { GrowthEvolutionPanelComponent } from "./growth-evolution-panel.component";
 
 type VisualizerViewMode = "orbital" | "timeline";
 type PlaybackSpeed = 0.5 | 1 | 2;
@@ -52,10 +58,20 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
 @Component({
   selector: "app-sak-cycle-visualizer",
   standalone: true,
-  imports: [CommonModule],
+  imports: [
+    CommonModule,
+    DreamBlueprintModalComponent,
+    HopePipelinePanelComponent,
+    CareAlignmentPanelComponent,
+    JoyRlModalComponent,
+    TrustProvenancePanelComponent,
+    GrowthEvolutionPanelComponent,
+  ],
   template: `
     <section
-      class="atelier-panel rounded-2xl overflow-hidden"
+      tabindex="0"
+      aria-label="Sak Cycle 6-Stage Interactive Compass"
+      class="atelier-panel rounded-2xl overflow-hidden focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
       (keydown.arrowright)="stepStage(1); $event.preventDefault()"
       (keydown.arrowleft)="stepStage(-1); $event.preventDefault()"
     >
@@ -719,6 +735,76 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                   {{ activeStage().prompt }}
                 </p>
               </div>
+
+              <!-- Dream Stage Deep-Dive Trigger: Vision Metrics & Speculative GGUF Blueprints -->
+              @if (activeStage().id === 'dream') {
+                <div class="p-4 rounded-xl bg-[#110F0A] border border-[#3E3219] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-mono text-[var(--accent-bright)]">
+                      Dream Deep-Dive · Vision &amp; Quantization Lab
+                    </p>
+                    <p class="text-xs text-[#B5B7C0]">
+                      Inspect 3-year edge AI targets and model 0.5B–7B GGUF quantization memory, KV cache, and CLI recipes.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="openDreamModal()"
+                    class="px-4 py-2 text-xs font-semibold text-[var(--accent-bright)] bg-[#1A160B] border border-[var(--accent)] hover:bg-[#241E0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Explore Dream Blueprint
+                  </button>
+                </div>
+              }
+
+              <!-- Hope Stage Interactive Expansion Panel: Zero-Shot Inference Pipelines & Generation Latency -->
+              @if (activeStage().id === 'hope') {
+                <app-hope-pipeline-panel
+                  (sendPipelinePrompt)="handleHopePipelinePrompt($event)"
+                ></app-hope-pipeline-panel>
+              }
+
+              <!-- Care Stage Interactive Expansion Panel: Model Alignment, Safety Fine-Tuning & Bias Mitigation -->
+              @if (activeStage().id === 'care') {
+                <app-care-alignment-panel
+                  (sendAlignmentPrompt)="handleCareAlignmentPrompt($event)"
+                ></app-care-alignment-panel>
+              }
+
+              <!-- Joy Stage Deep-Dive Trigger: Creative Reinforcement Learning & Expressive Persona Weights -->
+              @if (activeStage().id === 'joy') {
+                <div class="p-4 rounded-xl bg-[#110F0A] border border-[#3E3219] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="space-y-0.5">
+                    <p class="text-xs font-mono text-[var(--accent-bright)]">
+                      Joy Deep-Dive · Creative RL &amp; Persona Weights
+                    </p>
+                    <p class="text-xs text-[#B5B7C0]">
+                      Compare GRPO/RLOO/PPO/SPIN policies, tune SakTan LoRA persona weights, and inspect live adapter merge manifests.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="openJoyModal()"
+                    class="px-4 py-2 text-xs font-semibold text-[var(--accent-bright)] bg-[#1A160B] border border-[var(--accent)] hover:bg-[#241E0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Explore Joy RL Lab
+                  </button>
+                </div>
+              }
+
+              <!-- Trust Stage Interactive Expansion Panel: Verifiable Provenance, Cryptographic Hashing & Tamper-Evident Weights -->
+              @if (activeStage().id === 'trust') {
+                <app-trust-provenance-panel
+                  (sendProvenancePrompt)="handleTrustProvenancePrompt($event)"
+                ></app-trust-provenance-panel>
+              }
+
+              <!-- Growth Stage Interactive Expansion Panel: Autonomous Skill Acquisition, Recursive Self-Play & Domain Adaptation -->
+              @if (activeStage().id === 'growth') {
+                <app-growth-evolution-panel
+                  (sendGrowthPrompt)="handleGrowthEvolutionPrompt($event)"
+                ></app-growth-evolution-panel>
+              }
             </div>
           }
 
@@ -766,6 +852,18 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
         </div>
       </div>
     </section>
+
+    <app-dream-blueprint-modal
+      [open]="dreamModalOpen()"
+      (closed)="dreamModalOpen.set(false)"
+      (sendBlueprintPrompt)="handleDreamBlueprintPrompt($event)"
+    ></app-dream-blueprint-modal>
+
+    <app-joy-rl-modal
+      [open]="joyModalOpen()"
+      (closed)="joyModalOpen.set(false)"
+      (sendRlPrompt)="handleJoyRlPrompt($event)"
+    ></app-joy-rl-modal>
   `,
 })
 export class SakCycleVisualizerComponent implements OnDestroy {
@@ -781,6 +879,7 @@ export class SakCycleVisualizerComponent implements OnDestroy {
 
   @Output() stageChanged = new EventEmitter<SakCycleStageDetail>();
   @Output() tryStagePrompt = new EventEmitter<SakCycleStageDetail>();
+  @Output() tryCustomPrompt = new EventEmitter<{ stage: SakCycleStageDetail; prompt: string }>();
   @Output() journalStage = new EventEmitter<SakCycleStageDetail>();
 
   readonly stages = SAK_CYCLE_STAGES;
@@ -800,6 +899,8 @@ export class SakCycleVisualizerComponent implements OnDestroy {
   readonly visitedIds = signal<HouseOfSakAgentId[]>(["dream"]);
   readonly transitionTrail = signal<string[]>(["Dream"]);
   readonly signalPulse = signal<{ x: number; y: number; opacity: number } | null>(null);
+  readonly dreamModalOpen = signal<boolean>(false);
+  readonly joyModalOpen = signal<boolean>(false);
 
   private cycleTimer: ReturnType<typeof setInterval> | null = null;
   private rafId: number | null = null;
@@ -908,6 +1009,46 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     this.transitionTick.update((n) => n + 1);
     this.audio.playStageTransition(prevIdx, 0);
     this.stageChanged.emit(this.stages[0]);
+  }
+
+  openDreamModal(): void {
+    this.stopAutoCycle();
+    this.dreamModalOpen.set(true);
+  }
+
+  openJoyModal(): void {
+    this.stopAutoCycle();
+    this.joyModalOpen.set(true);
+  }
+
+  handleDreamBlueprintPrompt(prompt: string): void {
+    const dreamStage = this.stages[0];
+    this.tryCustomPrompt.emit({ stage: dreamStage, prompt });
+  }
+
+  handleHopePipelinePrompt(prompt: string): void {
+    const hopeStage = this.stages[1];
+    this.tryCustomPrompt.emit({ stage: hopeStage, prompt });
+  }
+
+  handleCareAlignmentPrompt(prompt: string): void {
+    const careStage = this.stages[2];
+    this.tryCustomPrompt.emit({ stage: careStage, prompt });
+  }
+
+  handleJoyRlPrompt(prompt: string): void {
+    const joyStage = this.stages[3];
+    this.tryCustomPrompt.emit({ stage: joyStage, prompt });
+  }
+
+  handleTrustProvenancePrompt(prompt: string): void {
+    const trustStage = this.stages[4];
+    this.tryCustomPrompt.emit({ stage: trustStage, prompt });
+  }
+
+  handleGrowthEvolutionPrompt(prompt: string): void {
+    const growthStage = this.stages[5];
+    this.tryCustomPrompt.emit({ stage: growthStage, prompt });
   }
 
   isStageVisited(id: HouseOfSakAgentId): boolean {

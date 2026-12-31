@@ -60,10 +60,10 @@ jobs:
             exit 1
           fi
 
-      - name: Install Playwright Chromium & run E2E smoke tests
+      - name: Install Playwright Chromium & run E2E suite
         run: |
           npx playwright install --with-deps chromium
-          npm run test:e2e:smoke
+          npm run test:e2e
 
       - name: Production Express smoke test
         env:

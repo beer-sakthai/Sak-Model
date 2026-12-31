@@ -262,6 +262,7 @@ const STARTER_PROMPTS = [
         [selectedStageId]="selectedPersona()"
         (stageChanged)="handleFlowStageSelected($event)"
         (tryStagePrompt)="handleFlowTryPrompt($event)"
+        (tryCustomPrompt)="handleFlowCustomPrompt($event)"
         (journalStage)="handleVisualizerJournal($event)"
       ></app-sak-cycle-visualizer>
 
@@ -551,6 +552,11 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   handleFlowTryPrompt(stage: SakCycleStageDetail) {
     this.selectedPersona.set(stage.id);
     this.draftInput.set(stage.prompt);
+  }
+
+  handleFlowCustomPrompt(event: { stage: SakCycleStageDetail; prompt: string }) {
+    this.selectedPersona.set(event.stage.id);
+    this.draftInput.set(event.prompt);
   }
 
   handleVisualizerJournal(stage: SakCycleStageDetail) {
