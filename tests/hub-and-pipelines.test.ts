@@ -232,6 +232,45 @@ describe("Hugging Face Hub source pipeline (deterministic mocked fetch)", () => 
     assert.equal(missingSpec.architecture, "Unavailable");
     assert.ok(missingSpec.error);
   });
+
+  it("returns 502 when fetchTextWithFallback encounters network throws and tolerates malformed config.json in comparisons", async () => {
+    // 1) Network exception across all README fallback URLs -> status 502
+    globalThis.fetch = (async () => {
+      throw new DOMException("Network timeout", "AbortError");
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () => fetchHubReadmeV2("space", "Nanthasit/timeout-space"),
+      (err: Error & { status?: number }) => err.status === 502
+    );
+
+    // 2) Model comparison handles corrupt config.json + empty tree gracefully
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith("/api/models/Nanthasit/partial-card-model")) {
+        return mockJsonResponse({
+          id: "Nanthasit/partial-card-model",
+          downloads: 15,
+          likes: 1,
+          tags: ["thai"],
+        });
+      }
+      if (url.includes("config.json")) {
+        return new Response("{corrupt-json", { status: 200 });
+      }
+      if (url.endsWith("/tree/main")) {
+        return mockJsonResponse([]);
+      }
+      return new Response("Not Found", { status: 404 });
+    }) as typeof fetch;
+
+    const partial = await fetchModelComparisonsV2([
+      { id: "Nanthasit/partial-card-model", group: "sakthai" },
+    ]);
+    assert.equal(partial.data.models.length, 1);
+    assert.equal(partial.data.models[0].id, "Nanthasit/partial-card-model");
+    assert.equal(partial.data.models[0].contextWindow, null);
+  });
 });
 
 describe("SakThai catalog, runtime guards, and deterministic evaluation pipelines", () => {

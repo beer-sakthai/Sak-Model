@@ -131,5 +131,90 @@ describe("Sak Family personal reflection & emotional state journal utilities", (
     assert.match(md, /05 · Trust \(SakJules\) \[Pinned\] — Careful check/);
     assert.match(md, /Rebuilding Trust \(4\/5 · Clear\)/);
     assert.match(md, /#boundary/);
+
+    // Unpinned entry with no tags omits [Pinned] and Tags line
+    const plain = normalizeJournalEntry({
+      id: "md-2",
+      stage: "growth",
+      note: "Steady daily practice.",
+      createdAt: "2026-12-28T13:00:00.000Z",
+    })!;
+    const plainMd = formatJournalMarkdown([plain]);
+    assert.doesNotMatch(plainMd, /\[Pinned\]/);
+    assert.doesNotMatch(plainMd, /\*\*Tags\*\*:/);
+  });
+
+  it("handles yesterday-anchored streaks, broken streaks, corrupt timestamps, empty balance, and field clamping", () => {
+    const now = new Date("2026-12-28T18:00:00.000Z");
+
+    // Empty journal -> 0 streak & zeroed balance summary
+    assert.equal(computeJournalingStreak([], now), 0);
+    const emptyBalance = computeEmotionalBalance([], now);
+    assert.equal(emptyBalance.totalEntries, 0);
+    assert.equal(emptyBalance.completedStages, 0);
+    assert.equal(emptyBalance.dominantStage, null);
+    assert.equal(emptyBalance.topEmotion, null);
+    assert.equal(emptyBalance.averageIntensity, 0);
+
+    // Corrupt ISO timestamp entries -> streak 0
+    const corruptEntries = [
+      {
+        ...normalizeJournalEntry({ stage: "dream", note: "test" })!,
+        createdAt: "not-a-timestamp",
+      },
+    ];
+    assert.equal(computeJournalingStreak(corruptEntries, now), 0);
+
+    // Yesterday-anchored 2-day streak (no entry today, entries on 27th & 26th)
+    const yesterdayEntries: SakJournalEntry[] = [
+      normalizeJournalEntry({
+        id: "y1",
+        stage: "hope",
+        note: "Yesterday entry",
+        createdAt: "2026-12-27T20:00:00.000Z",
+      })!,
+      normalizeJournalEntry({
+        id: "y2",
+        stage: "care",
+        note: "Two days ago entry",
+        createdAt: "2026-12-26T08:00:00.000Z",
+      })!,
+    ];
+    assert.equal(computeJournalingStreak(yesterdayEntries, now), 2);
+
+    // Broken streak (>1 day gap: latest entry 3 days ago) -> 0
+    const staleEntries: SakJournalEntry[] = [
+      normalizeJournalEntry({
+        id: "old-1",
+        stage: "joy",
+        note: "Older entry",
+        createdAt: "2026-12-25T10:00:00.000Z",
+      })!,
+    ];
+    assert.equal(computeJournalingStreak(staleEntries, now), 0);
+
+    // Clamping oversized id/companion/emotion/title/note, invalid numbers, >6 tags, and valid updatedAt
+    const clamped = normalizeJournalEntry({
+      id: "x".repeat(120),
+      stage: "growth",
+      companion: "SakSee".repeat(10),
+      emotion: "E".repeat(60),
+      intensity: Number.NaN,
+      title: "T".repeat(200),
+      note: "N".repeat(3000),
+      tags: ["t1", "t2", "t3", "t4", "t5", "t6", "t7", 123 as unknown as string],
+      createdAt: "invalid-date",
+      updatedAt: "2026-12-28T15:30:00.000Z",
+    });
+    assert.ok(clamped);
+    assert.equal(clamped.id.length, 80);
+    assert.equal(clamped.companion.length, 32);
+    assert.equal(clamped.emotion.length, 40);
+    assert.equal(clamped.intensity, 4);
+    assert.equal(clamped.title.length, 120);
+    assert.equal(clamped.note.length, 2400);
+    assert.equal(clamped.tags.length, 6);
+    assert.equal(clamped.updatedAt, "2026-12-28T15:30:00.000Z");
+    assert.ok(!Number.isNaN(Date.parse(clamped.createdAt)));
   });
 });

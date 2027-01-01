@@ -337,5 +337,92 @@ describe("Local SakThai GGUF runtime lifecycle & download manager", () => {
     assert.equal(modelDisposeCount, 2);
     assert.equal(contextDisposeCount, 2);
   });
+
+  it("propagates AbortSignal mid-generation and disposes sequences cleanly for both generateWithSakthai and chatWithSakthai", async () => {
+    const modelPath = getModelFilePath(SAKTHAI_MODEL_CATALOG[0]);
+    const h = await fsp.open(modelPath, "w");
+    await h.truncate(11 * 1024 * 1024);
+    await h.close();
+
+    let disposed = 0;
+    let receivedAbortSignal = 0;
+
+    setSakthaiLlamaEngineHooksForTest({
+      getLlama: async () =>
+        ({
+          loadModel: async () => ({
+            dispose: async () => {},
+            createContext: async () => ({
+              dispose: async () => {},
+              getSequence: () => ({
+                dispose: () => {
+                  disposed += 1;
+                },
+              }),
+            }),
+          }),
+        }) as unknown as Awaited<ReturnType<typeof import("node-llama-cpp").getLlama>>,
+      createChatSession: () => ({
+        setChatHistory() {},
+        async prompt(_text, options) {
+          if (options.signal) {
+            receivedAbortSignal += 1;
+          }
+          options.onTextChunk?.("partial");
+          if (options.signal?.aborted) {
+            throw new DOMException("Generation aborted", "AbortError");
+          }
+          return await new Promise<string>((_resolve, reject) => {
+            options.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Generation aborted mid-stream", "AbortError"));
+            });
+          });
+        },
+      }),
+    });
+
+    await loadSakthaiModel("sakthai-0.5b-v9-q4");
+
+    // 1) Pre-aborted signal on generateWithSakthai
+    const ctrl1 = new AbortController();
+    ctrl1.abort();
+    await assert.rejects(
+      () => generateWithSakthai({ prompt: "Cancel immediately", signal: ctrl1.signal }),
+      /Generation aborted/
+    );
+    assert.equal(disposed, 1);
+
+    // 2) Mid-stream abort on chatWithSakthai
+    const ctrl2 = new AbortController();
+    const tokens: string[] = [];
+    const chatPromise = chatWithSakthai({
+      systemPrompt: "House of Sak",
+      history: [{ role: "user", content: "hi" }],
+      message: "Stream until abort",
+      signal: ctrl2.signal,
+      onToken: (tok) => {
+        tokens.push(tok);
+        setTimeout(() => ctrl2.abort(), 5);
+      },
+    });
+    await assert.rejects(() => chatPromise, /Generation aborted mid-stream/);
+    assert.deepEqual(tokens, ["partial"]);
+    assert.equal(receivedAbortSignal, 2);
+    assert.equal(disposed, 2);
+  });
+
+  it("marks download as error when upstream returns HTTP 200 with no response body", async () => {
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body: null,
+      }) as unknown as Response) as typeof fetch;
+
+    const state = await startSakthaiModelDownload("sakthai-0.5b-v9-q4");
+    await waitFor(() => state.status === "error");
+    assert.match(state.error ?? "", /empty response body|HTTP 200/i);
+  });
 });
 

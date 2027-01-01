@@ -271,4 +271,45 @@ test.describe("Live Terminal & Chat Prompt Submission — Playwright E2E", () =>
 
     errors.assertZeroErrors();
   });
+
+  test("cancels an in-flight SSE chat response cleanly via the Stop button without console errors", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+
+    await page.route("**/api/v2/sakthai/chat/stream", async (route) => {
+      // Hold request open until aborted by the Stop button (or fallback timeout)
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      try {
+        await route.fulfill({
+          status: 200,
+          contentType: "text/event-stream; charset=utf-8",
+          body: buildSseBody([{ event: "token", data: { chunk: "late-chunk" } }]),
+        });
+      } catch {
+        // Expected when client aborts in-flight stream
+      }
+    });
+
+    await page.goto("/");
+    const chat = page.locator("app-sakthai-chat");
+    const promptInput = chat.locator('textarea[name="prompt"]');
+
+    await promptInput.fill("Hold stream open so Stop button can abort mid-flight");
+    await chat.getByRole("button", { name: "Send to SakThai" }).click();
+
+    // Stop button appears while streaming -> click Stop -> returns cleanly to Send to SakThai
+    const stopBtn = chat.getByRole("button", { name: "Stop", exact: true });
+    await expect(stopBtn).toBeVisible();
+    await stopBtn.click();
+
+    await expect(chat.getByRole("button", { name: "Send to SakThai" })).toBeVisible();
+    await expect(chat.getByText(/late-chunk/)).toBeHidden();
+
+    // Composer remains fully usable after abort
+    await promptInput.fill("Follow-up after cancel");
+    await expect(chat.getByRole("button", { name: "Send to SakThai" })).toBeEnabled();
+
+    errors.assertZeroErrors();
+  });
 });

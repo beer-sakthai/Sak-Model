@@ -320,4 +320,154 @@ describe("MetallicAudioService Web Audio synthesis & background loop lifecycle",
     svc.ngOnDestroy();
     assert.equal(env.isCtxClosed(), true);
   });
+
+  it("covers setEnabled, setCycleAudioMuted, setStageSfxEnabled, morphAmbientToStage, getStageProfile, and silent UI hooks", () => {
+    const env = installBrowserAudioMocks({
+      stored: {
+        sakthai_bg_music_enabled_v1: "false",
+        sakthai_bg_music_volume_v1: "0",
+        sakthai_stage_sfx_enabled_v1: "false",
+      },
+    });
+
+    const svc = new MetallicAudioService();
+    assert.equal(svc.enabled(), false);
+    assert.equal(svc.cycleAudioMuted(), true);
+    assert.equal(svc.stageSfxEnabled(), false);
+    assert.equal(svc.ambientVolume(), 0);
+
+    // Enabling from volume=0 restores DEFAULT_AMBIENT_VOLUME and starts audio playback
+    svc.setEnabled(true);
+    assert.equal(svc.enabled(), true);
+    assert.equal(svc.cycleAudioMuted(), false);
+    assert.ok(svc.ambientVolume() > 0);
+    assert.equal(env.audioInstances.length, 1);
+
+    // Calling attemptPlay again while already playing hits the !audio.paused fast path
+    svc.setAmbientVolume(0.45);
+    assert.equal(svc.isPlaying(), true);
+
+    // Mute and unmute via cycle audio alias + toggle() from volume=0
+    svc.setCycleAudioMuted(true);
+    assert.equal(svc.enabled(), false);
+    assert.equal(svc.isPlaying(), false);
+
+    svc.setAmbientVolume(0);
+    assert.equal(svc.toggle(), true);
+    assert.equal(svc.enabled(), true);
+    assert.ok(svc.ambientVolume() > 0);
+
+    // Explicit Stage SFX setter & profile helpers
+    svc.setStageSfxEnabled(true);
+    assert.equal(svc.stageSfxEnabled(), true);
+    assert.equal(env.storage.get("sakthai_stage_sfx_enabled_v1"), "true");
+
+    svc.morphAmbientToStage("joy");
+    assert.equal(svc.currentAmbientStage(), "joy");
+    const trustProfile = svc.getStageProfile("trust");
+    assert.equal(trustProfile.id, "trust");
+
+    // Non-stage UI cues remain safe no-ops
+    assert.doesNotThrow(() => {
+      svc.playClick();
+      svc.playTabSwitch();
+      svc.playBenchmarkComplete(true);
+      svc.playBenchmarkComplete(false);
+      svc.playError();
+    });
+
+    // Cover copper (care) & silver (trust) metal chime recipes directly
+    const beforeChimes = env.oscillators.length;
+    svc.playStageChime("care");
+    svc.playStageChime("trust");
+    assert.equal(env.oscillators.length - beforeChimes, 8);
+
+    svc.ngOnDestroy();
+  });
+
+  it("handles webkitAudioContext fallback, mono output without StereoPanner, missing AudioContext, and throwing localStorage safely", () => {
+    const env = installBrowserAudioMocks();
+    const MonoCtor = env.mockWindow.AudioContext;
+    // Remove standard AudioContext & createStereoPanner, expose webkitAudioContext instead
+    const webkitOscs: number[] = [];
+    class WebkitMonoAudioContext extends MonoCtor {
+      override createStereoPanner = undefined as unknown as typeof MonoCtor.prototype.createStereoPanner;
+      override createOscillator() {
+        webkitOscs.push(1);
+        return super.createOscillator();
+      }
+    }
+
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: {
+        getItem: () => {
+          throw new Error("SecurityError: private mode");
+        },
+        setItem: () => {
+          throw new Error("QuotaExceededError");
+        },
+      },
+      webkitAudioContext: WebkitMonoAudioContext,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    delete (globalThis as Record<string, unknown>).Audio;
+
+    const svc = new MetallicAudioService();
+    // Defaults cleanly when localStorage throws
+    assert.equal(svc.enabled(), true);
+    assert.equal(svc.stageSfxEnabled(), true);
+    assert.ok(svc.ambientVolume() > 0);
+
+    // Works cleanly with webkitAudioContext + mono fallback (no StereoPanner)
+    svc.playStageTransition("dream", "care");
+    assert.equal(webkitOscs.length, 5);
+    svc.setEnabled(false);
+    svc.setStageSfxEnabled(false);
+    svc.playRotorDetent(420, 0.5);
+    assert.equal(webkitOscs.length, 5);
+
+    svc.ngOnDestroy();
+
+    // Missing both AudioContext & webkitAudioContext degrades silently
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: { getItem: () => null, setItem: () => {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const silentSvc = new MetallicAudioService();
+    assert.doesNotThrow(() => {
+      silentSvc.playStageTransition("dream", "hope");
+      silentSvc.playStageChime("dream");
+      silentSvc.playRotorDetent(300, 0);
+      silentSvc.toggle();
+      silentSvc.ngOnDestroy();
+    });
+  });
+
+  it("handles suspended rotor detent skip and throwing AudioContext constructor/scheduling gracefully", () => {
+    installBrowserAudioMocks({ audioCtxState: "suspended" });
+    const svc = new MetallicAudioService();
+    // Rotor detent skips when ctx.state !== 'running' (before resume completes)
+    assert.doesNotThrow(() => svc.playRotorDetent(200, -0.3));
+    svc.ngOnDestroy();
+
+    // Throwing AudioContext constructor is caught cleanly
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: { getItem: () => null, setItem: () => {} },
+      AudioContext: class BrokenAudioContext {
+        constructor() {
+          throw new Error("AudioContext blocked");
+        }
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const brokenSvc = new MetallicAudioService();
+    assert.doesNotThrow(() => {
+      brokenSvc.playStageTransition("dream", "hope");
+      brokenSvc.playStageChime("joy");
+      brokenSvc.ngOnDestroy();
+    });
+  });
 });

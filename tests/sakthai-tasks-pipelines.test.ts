@@ -305,4 +305,93 @@ describe("SakThai local-inference task pipelines (mocked GGUF generator)", () =>
     );
     assert.ok(abortedLogs.some((l) => l.stage === "aborted" && l.level === "warn"));
   });
+
+  it("handles prose-wrapped & malformed JSON braces, numeric noul scores, null parameterCount cohorts, and zero-keyword agent routing", async () => {
+    const { evaluateBenchmarkCohortPipeline } = await import("../server/pipelines/sakthaiTasks.ts");
+
+    // 1) Prose-wrapped valid JSON (exercises extractJsonObject brace-slice recovery)
+    const proseLayers = await generateVisualLayersPipeline({
+      prompt: "Prose-wrapped diagram",
+      generateFn: async () =>
+        makeMockInference(
+          'Sure! Here is your JSON specification:\n{"title":"Prose Recovered","nodes":[{"label":"Ingress","subtitle":"API","tier":0},{"label":"Engine","subtitle":"GGUF","tier":1},{"label":"Output","subtitle":"JSON","tier":2}]}\nHope this helps!'
+        ),
+    });
+    assert.ok(proseLayers.svg.includes("Prose Recovered"));
+
+    // 2) Broken braces inside prose (exercises extractJsonObject inner catch -> deterministic fallback)
+    const brokenBracesLayers = await generateVisualLayersPipeline({
+      prompt: "Broken braces fallback",
+      generateFn: async () => makeMockInference("Output: { invalid: json, missing quotes } end."),
+    });
+    assert.ok(brokenBracesLayers.svg.includes("Broken braces fallback"));
+
+    // 3) Numeric noul answer + array/missing choice criteria fallback
+    const rubric = await evaluateDecisionRubricPipeline({
+      inputText: "Plain text without special keywords.",
+      questions: {
+        numeric_high: { type: "noul", instructions: "Numeric high" },
+        numeric_low: { type: "noul", instructions: "Numeric low" },
+        fallback_choice: { type: "choice", instructions: "Default options" },
+      },
+      generateFn: async () =>
+        makeMockInference(
+          'Prefix note {"numeric_high": 0.85, "numeric_low": 0.2, "fallback_choice": "not_an_option"} suffix.'
+        ),
+    });
+    const ans = rubric.answers as Record<string, Record<string, unknown>>;
+    assert.ok(Number(ans.numeric_high.noul) >= 0.65);
+    assert.ok(Number(ans.numeric_low.noul) <= 0.35);
+    assert.equal(ans.fallback_choice.choice, "option_a");
+
+    // 4) Cohort evaluation with parameterCount: null (exercises estimatedQ4Gb <= 2.5 and > 2.5 branches)
+    const cohort = await evaluateBenchmarkCohortPipeline([
+      {
+        id: "Nanthasit/sakthai-unknown-params-small",
+        architecture: "Qwen2ForCausalLM",
+        artifactType: "GGUF Edge",
+        parameterCount: null,
+        contextWindow: 4096,
+        estimatedQ4Gb: 1.9,
+        hasToolCallTemplate: true,
+        baseModel: null,
+        tags: ["gguf"],
+        readmeExcerpt: "Compact local model.",
+      },
+      {
+        id: "GenericOrg/unknown-params-large",
+        architecture: "LlamaForCausalLM",
+        artifactType: "Base Instruct",
+        parameterCount: null,
+        contextWindow: null,
+        estimatedQ4Gb: 5.5,
+        hasToolCallTemplate: false,
+        baseModel: null,
+        tags: [],
+        readmeExcerpt: "Large weights.",
+      },
+    ]);
+    assert.equal(cohort.evaluations.length, 2);
+    assert.ok(cohort.evaluations[0].edgeEfficiencyScore > cohort.evaluations[1].edgeEfficiencyScore);
+
+    // 5) Zero-keyword routing fallback (totalHits === 0 -> 74.0 accuracy)
+    const zeroKwRes = await runHouseOfSakAgentBenchmarkPipeline({
+      sakthaiModel: "sakthai",
+      baselineModel: "baseline",
+      executeLiveSakthai: false,
+      testCases: [
+        {
+          id: "zero-kw-1",
+          agent: "dream",
+          title: "Neutral utterance",
+          language: "English",
+          prompt: "Alpha beta gamma delta",
+          expectedTool: "neutral_tool",
+          sakthaiResponse: "Epsilon zeta eta theta",
+          baselineResponse: "Iota kappa lambda",
+        },
+      ],
+    });
+    assert.equal(zeroKwRes.cases[0].sakthai.routingAccuracy, 74);
+  });
 });

@@ -3,7 +3,7 @@ import { Component, EventEmitter, Output, computed, inject, signal } from "@angu
 import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { MetallicAudioService } from "../services/metallic-audio.service";
-import { SAK_CYCLE_FLOW_STAGES } from "./sak-cycle-flow.component";
+import { SAK_CYCLE_STAGES } from "../utils/sak-cycle";
 import { MarkdownPipe } from "../utils/markdown.pipe";
 import type { HouseOfSakAgentId, StudioTab } from "../../types/studio";
 
@@ -504,13 +504,13 @@ export class SakthaiArenaComponent {
   @Output() openTab = new EventEmitter<StudioTab>();
 
   readonly checkpoints = CHECKPOINTS;
-  readonly stages = SAK_CYCLE_FLOW_STAGES;
+  readonly stages = SAK_CYCLE_STAGES;
   readonly activeLocalModel = this.api.activeSakthaiModel;
 
   readonly leftId = signal<string>("sakthai-0.5b-v9-q4");
   readonly rightId = signal<string>("sakthai-3b-v8.1-q4");
   readonly selectedStage = signal<HouseOfSakAgentId>("dream");
-  readonly promptText = signal<string>(SAK_CYCLE_FLOW_STAGES[0].prompt);
+  readonly promptText = signal<string>(SAK_CYCLE_STAGES[0].prompt);
   readonly running = signal<boolean>(false);
 
   readonly leftOutput = signal<ArenaSideOutput | null>(null);

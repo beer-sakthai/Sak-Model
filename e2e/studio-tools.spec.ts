@@ -175,4 +175,104 @@ test.describe("SakThai Studio Tools — Playwright E2E", () => {
 
     errors.assertZeroErrors();
   });
+
+  test("exercises Diagram Studio presets, live Layers/Copy/Colors inspector, SVG upload validation, and layered SVG generation", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    await stubExternalHubApis(page);
+    await dismissWelcomeTourOnInit(page);
+    await page.goto("/");
+
+    const primaryNav = page.getByRole("navigation", { name: "Primary studio navigation" });
+    await primaryNav.getByRole("button", { name: "Studio Tools" }).click();
+    await page.getByRole("button", { name: "Diagram Studio", exact: true }).click();
+
+    const studio = page.locator("app-layer-studio");
+    await expect(studio.getByRole("heading", { name: "Editable Layer Studio" })).toBeVisible();
+    await expect(studio.locator("svg")).toBeVisible();
+
+    // 1) Switch starter blueprint presets
+    await studio.getByRole("button", { name: "Sak Cycle Crest", exact: true }).click();
+    await expect(studio.locator("svg")).toContainText("The 6-Stage Sak Cycle");
+    await expect(studio.getByText("#obsidian-frame")).toBeVisible();
+
+    await studio.getByRole("button", { name: "Architecture Starter", exact: true }).click();
+    await expect(studio.locator("svg")).toContainText("SakThai · 1 Human. 7 AI Tools.");
+
+    // 2) Layers inspector: hide/show first layer and reorder layers
+    const firstHideBtn = studio.getByRole("button", { name: "Hide", exact: true }).first();
+    await firstHideBtn.click();
+    await expect(studio.getByRole("button", { name: "Show", exact: true }).first()).toBeVisible();
+    await studio.getByRole("button", { name: "Show", exact: true }).first().click();
+
+    const moveDownBtn = studio.getByRole("button", { name: "↓", exact: true }).first();
+    await moveDownBtn.click();
+    await expect(studio.locator("svg")).toBeVisible();
+
+    // 3) Copy inspector: edit SVG <text> live and confirm canvas updates immediately
+    await studio.getByRole("button", { name: "Copy", exact: true }).click();
+    const firstTextInput = studio.locator('input[type="text"]').first();
+    await expect(firstTextInput).toBeVisible();
+    await firstTextInput.fill("sakthai-live-edited-node");
+    await expect(studio.locator("svg")).toContainText("sakthai-live-edited-node");
+
+    // 4) Colors inspector: verify hex swatches & recolor
+    await studio.getByRole("button", { name: "Colors", exact: true }).click();
+    const firstColorInput = studio.locator('input[type="color"]').first();
+    await expect(firstColorInput).toBeVisible();
+    await firstColorInput.evaluate((el: HTMLInputElement) => {
+      el.value = "#E5C158";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(studio.getByText("#E5C158").first()).toBeVisible();
+
+    // 5) Upload invalid SVG (shows graceful notice) then valid custom SVG
+    const svgFileInput = studio.locator('input[type="file"]');
+    await svgFileInput.setInputFiles({
+      name: "broken.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from("<div>not an svg</div>", "utf-8"),
+    });
+    await expect(studio.getByText(/Notice:/i)).toBeVisible();
+
+    await svgFileInput.setInputFiles({
+      name: "custom-blueprint.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><g id="custom-ring"><rect x="10" y="10" width="300" height="160" fill="#0F0F12" stroke="#D4AF37" /><text x="40" y="95" fill="#E5C158">Uploaded Blueprint</text></g></svg>`,
+        "utf-8"
+      ),
+    });
+    await expect(studio.locator("svg")).toContainText("Uploaded Blueprint");
+    await studio.getByRole("button", { name: "Layers", exact: true }).click();
+    await expect(studio.getByText("#custom-ring")).toBeVisible();
+
+    // 6) Stub /api/v2/studio/layers and verify Generate Layered SVG flow
+    await page.route("**/api/v2/studio/layers", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          schemaVersion: "2.0",
+          source: "sakthai-local-gguf",
+          fetchedAt: new Date().toISOString(),
+          data: {
+            mode: "svg_layering",
+            model: "SakThai Context 0.5B v9 (Q4_K_M)",
+            svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><g id="generated-tier"><rect x="20" y="20" width="600" height="320" fill="#0F0F12" stroke="#D4AF37" /><text x="60" y="180" fill="#E5C158">Generated SakThai Pipeline</text></g></svg>`,
+          },
+        }),
+      });
+    });
+
+    await studio.getByRole("button", { name: "GGUF Edge Pipeline", exact: true }).click();
+    await studio.getByRole("button", { name: "Generate Layered SVG", exact: true }).click();
+    await expect(studio.locator("svg")).toContainText("Generated SakThai Pipeline", {
+      timeout: 10_000,
+    });
+    await expect(studio.getByText("#generated-tier")).toBeVisible();
+
+    errors.assertZeroErrors();
+  });
 });

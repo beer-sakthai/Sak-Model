@@ -407,5 +407,424 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("emits Deprecation headers on legacy /api/hf/readme & /api/hf/compare and rejects malformed JSON with 400", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.startsWith("https://huggingface.co")) {
+          if (url.includes("README.md")) {
+            return new Response("# Legacy Card\nSakThai GGUF", { status: 200 });
+          }
+          if (url.includes("/api/models/")) {
+            return new Response(
+              JSON.stringify({
+                id: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+                library_name: "gguf",
+                tags: ["gguf", "thai"],
+                config: { model_type: "qwen2", architectures: ["Qwen2ForCausalLM"] },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          if (url.includes("/tree/main")) {
+            return new Response(JSON.stringify([{ path: "model.gguf", lfs: { size: 390_000_000 } }]), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          return new Response("Not Found", { status: 404 });
+        }
+        return originalFetch(input, init);
+      }) as typeof fetch;
+
+      const legacyReadme = await fetch(
+        `${baseUrl}/api/hf/readme?kind=model&id=Nanthasit/sakthai-legacy-readme-test`
+      );
+      assert.equal(legacyReadme.status, 200);
+      assert.equal(legacyReadme.headers.get("deprecation"), "true");
+
+      const legacyCompare = await fetch(`${baseUrl}/api/hf/compare`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          models: [{ id: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF", group: "sakthai" }],
+        }),
+      });
+      assert.equal(legacyCompare.status, 200);
+      assert.equal(legacyCompare.headers.get("deprecation"), "true");
+
+      // Malformed JSON triggers centralized entity.parse.failed 400 error handler
+      const badJson = await fetch(`${baseUrl}/api/v2/studio/reasoning`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{bad-json",
+      });
+      assert.equal(badJson.status, 400);
+      const badJsonBody = (await badJson.json()) as { error: string };
+      assert.match(badJsonBody.error, /Malformed JSON/i);
+
+      // Unknown API route returns explicit 404 JSON
+      const unknownApi = await fetch(`${baseUrl}/api/v2/does-not-exist`);
+      assert.equal(unknownApi.status, 404);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("aborts in-flight SSE chat & benchmark streams cleanly when the client disconnects", async () => {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { SAKTHAI_MODEL_CATALOG } = await import("../server/pipelines/sakthaiCatalog.ts");
+    const {
+      loadSakthaiModel,
+      setSakthaiLlamaEngineHooksForTest,
+      unloadSakthaiModel,
+    } = await import("../server/pipelines/sakthaiRuntime.ts");
+
+    const prevDir = process.env.SAKTHAI_MODELS_DIR;
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "sakthai-sse-abort-"));
+    process.env.SAKTHAI_MODELS_DIR = tempDir;
+
+    const targetModel = SAKTHAI_MODEL_CATALOG[0];
+    const fh = await fs.open(path.join(tempDir, targetModel.fileName), "w");
+    await fh.truncate(11 * 1024 * 1024);
+    await fh.close();
+
+    let serverSignalAborted = false;
+    let sequenceDisposed = false;
+
+    setSakthaiLlamaEngineHooksForTest({
+      getLlama: (async () => ({
+        loadModel: async () => ({
+          createContext: async () => ({
+            getSequence: () => ({
+              dispose: () => {
+                sequenceDisposed = true;
+              },
+            }),
+            dispose: async () => {},
+          }),
+          dispose: async () => {},
+        }),
+      })) as unknown as () => Promise<Awaited<ReturnType<typeof import("node-llama-cpp").getLlama>>>,
+      createChatSession: () => ({
+        setChatHistory: () => {},
+        prompt: async (_text, options) => {
+          options.onTextChunk?.("first-chunk ");
+          return await new Promise<string>((_resolve, reject) => {
+            const onAbort = () => {
+              serverSignalAborted = true;
+              reject(new DOMException("Client disconnected", "AbortError"));
+            };
+            if (options.signal?.aborted) {
+              onAbort();
+              return;
+            }
+            options.signal?.addEventListener("abort", onAbort, { once: true });
+          });
+        },
+      }),
+    });
+
+    try {
+      await loadSakthaiModel(targetModel.id);
+
+      const clientCtrl = new AbortController();
+      const res = await fetch(`${baseUrl}/api/v2/sakthai/chat/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Long streaming answer", persona: "dream" }),
+        signal: clientCtrl.signal,
+      });
+      assert.equal(res.status, 200);
+      const reader = res.body!.getReader();
+      // Read initial SSE bytes, then abruptly disconnect
+      await reader.read();
+      clientCtrl.abort();
+      await reader.cancel().catch(() => undefined);
+
+      // Give Express 'close' listener a brief tick to abort & dispose
+      const deadline = Date.now() + 1500;
+      while ((!serverSignalAborted || !sequenceDisposed) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      assert.equal(serverSignalAborted, true);
+      assert.equal(sequenceDisposed, true);
+    } finally {
+      await unloadSakthaiModel();
+      setSakthaiLlamaEngineHooksForTest(null);
+      if (prevDir === undefined) {
+        delete process.env.SAKTHAI_MODELS_DIR;
+      } else {
+        process.env.SAKTHAI_MODELS_DIR = prevDir;
+      }
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("serves SPA index.html on GET/HEAD and 404 on unknown POST or /api/* in production static mode", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const distIndex = path.resolve(process.cwd(), "dist", "index.html");
+    if (!fs.existsSync(distIndex)) {
+      return;
+    }
+
+    const prodApp = await createApp({ serveFrontend: true, isProduction: true });
+    const prodServer = await new Promise<ReturnType<typeof prodApp.listen>>((resolve) => {
+      const s = prodApp.listen(0, "127.0.0.1", () => resolve(s));
+    });
+    const addr = prodServer.address() as AddressInfo;
+    const prodUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      const getSpa = await fetch(`${prodUrl}/sak-cycle/dream/deep-link`);
+      assert.equal(getSpa.status, 200);
+      const html = await getSpa.text();
+      assert.match(html, /<!doctype html>/i);
+
+      const headSpa = await fetch(`${prodUrl}/sak-cycle/trust`, { method: "HEAD" });
+      assert.equal(headSpa.status, 200);
+
+      const postNonApi = await fetch(`${prodUrl}/sak-cycle/unknown`, { method: "POST" });
+      assert.equal(postNonApi.status, 404);
+
+      const missingApi = await fetch(`${prodUrl}/api/v2/nonexistent-prod-route`);
+      assert.equal(missingApi.status, 404);
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        prodServer.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
+  });
+
+  it("covers v2 happy paths (hub profile/readme, studio layers/decisions/reasoning), legacy /api/hf/profile, HSTS header, inference error catch blocks, and benchmark SSE disconnect", async () => {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { SAKTHAI_MODEL_CATALOG } = await import("../server/pipelines/sakthaiCatalog.ts");
+    const {
+      loadSakthaiModel,
+      setSakthaiLlamaEngineHooksForTest,
+      unloadSakthaiModel,
+    } = await import("../server/pipelines/sakthaiRuntime.ts");
+
+    const originalFetch = globalThis.fetch;
+    const prevDir = process.env.SAKTHAI_MODELS_DIR;
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "sakthai-v2-parity-"));
+    process.env.SAKTHAI_MODELS_DIR = tempDir;
+
+    const targetModel = SAKTHAI_MODEL_CATALOG[0];
+    const fh = await fs.open(path.join(tempDir, targetModel.fileName), "w");
+    await fh.truncate(11 * 1024 * 1024);
+    await fh.close();
+
+    let shouldFailInference = false;
+    let benchStreamSignalAborted = false;
+
+    setSakthaiLlamaEngineHooksForTest({
+      getLlama: (async () => ({
+        loadModel: async () => ({
+          createContext: async () => ({
+            getSequence: () => ({ dispose: () => {} }),
+            dispose: async () => {},
+          }),
+          dispose: async () => {},
+        }),
+      })) as unknown as () => Promise<Awaited<ReturnType<typeof import("node-llama-cpp").getLlama>>>,
+      createChatSession: () => ({
+        setChatHistory: () => {},
+        prompt: async (_text, options) => {
+          if (shouldFailInference) {
+            throw new Error("503 simulated inference engine crash");
+          }
+          if (options.signal) {
+            // If benchmark stream is in progress and asks to wait, honor abort
+            if (_text.includes("HOLD_FOR_BENCH_ABORT")) {
+              return await new Promise<string>((_resolve, reject) => {
+                options.signal?.addEventListener(
+                  "abort",
+                  () => {
+                    benchStreamSignalAborted = true;
+                    reject(new DOMException("Benchmark client disconnected", "AbortError"));
+                  },
+                  { once: true }
+                );
+              });
+            }
+          }
+          return JSON.stringify({
+            title: "V2 Parity Diagram",
+            localReady: { value: true, confidence: 0.9 },
+            nodes: [
+              { label: "Input", subtitle: "Thai", tier: 0 },
+              { label: "GGUF", subtitle: "Local", tier: 1 },
+              { label: "Output", subtitle: "JSON", tier: 2 },
+            ],
+          });
+        },
+      }),
+    });
+
+    try {
+      // 1) Mock Hugging Face Hub responses for v2 & legacy v1 profile + v2 readme
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (url.startsWith("https://huggingface.co")) {
+          if (url.includes("/api/models?")) {
+            return new Response(
+              JSON.stringify([
+                {
+                  id: "ParityAuthor/sakthai-test-0.5b",
+                  likes: 9,
+                  downloads: 120,
+                  tags: ["gguf", "sakthai"],
+                  lastModified: "2026-12-20T00:00:00.000Z",
+                },
+              ]),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          if (url.includes("/api/datasets?") || url.includes("/api/spaces?")) {
+            return new Response(JSON.stringify([]), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+          if (url.includes("/api/users/")) {
+            return new Response(
+              JSON.stringify({ user: "ParityAuthor", fullname: "Parity Author", numFollowers: 7 }),
+              { status: 200, headers: { "Content-Type": "application/json" } }
+            );
+          }
+          if (url.includes("README.md")) {
+            return new Response("# Parity Card\nZero-key SakThai model.", { status: 200 });
+          }
+          return new Response("Not Found", { status: 404 });
+        }
+        return originalFetch(input, init);
+      }) as typeof fetch;
+
+      // HSTS emitted when behind HTTPS reverse proxy (trust proxy = 1)
+      const v2Profile = await fetch(
+        `${baseUrl}/api/v2/hub/profile?author=ParityAuthor&refresh=true`,
+        { headers: { "X-Forwarded-Proto": "https" } }
+      );
+      assert.equal(v2Profile.status, 200);
+      assert.match(v2Profile.headers.get("strict-transport-security") ?? "", /max-age=31536000/);
+
+      const v1Profile = await fetch(`${baseUrl}/api/hf/profile?author=ParityAuthor`);
+      assert.equal(v1Profile.status, 200);
+      assert.equal(v1Profile.headers.get("deprecation"), "true");
+
+      const v2Readme = await fetch(
+        `${baseUrl}/api/v2/hub/readme?kind=model&id=ParityAuthor/sakthai-test-0.5b`
+      );
+      assert.equal(v2Readme.status, 200);
+
+      // 2) Load active model -> test v2 happy paths for layers, decisions, reasoning
+      await loadSakthaiModel(targetModel.id);
+
+      const v2Layers = await fetch(`${baseUrl}/api/v2/studio/layers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: "V2 layers parity" }),
+      });
+      assert.equal(v2Layers.status, 200);
+
+      const v2Decisions = await fetch(`${baseUrl}/api/v2/studio/decisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inputText: "SakThai runs locally.",
+          questions: { localReady: { type: "noul", instructions: "Runs locally?" } },
+        }),
+      });
+      assert.equal(v2Decisions.status, 200);
+
+      const v2Reasoning = await fetch(`${baseUrl}/api/v2/studio/reasoning`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: "Explain Q4_K_M quantization." }),
+      });
+      assert.equal(v2Reasoning.status, 200);
+
+      // 3) Mid-inference error propagation across documents, decisions, reasoning
+      shouldFailInference = true;
+      const errDoc = await fetch(`${baseUrl}/api/v2/studio/documents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rawText: "Some document content to fail", mode: "summary" }),
+      });
+      assert.equal(errDoc.status, 503);
+
+      const errDecisions = await fetch(`${baseUrl}/api/v2/studio/decisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inputText: "Trigger error",
+          questions: { q1: { type: "noul", instructions: "Fail?" } },
+        }),
+      });
+      assert.equal(errDecisions.status, 503);
+
+      const errReasoning = await fetch(`${baseUrl}/api/v2/studio/reasoning`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: "Trigger reasoning error" }),
+      });
+      assert.equal(errReasoning.status, 503);
+      shouldFailInference = false;
+
+      // 4) Client disconnect aborts /api/v2/benchmarks/house-of-sak/stream cleanly
+      const benchCtrl = new AbortController();
+      const benchRes = await fetch(`${baseUrl}/api/v2/benchmarks/house-of-sak/stream`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: benchCtrl.signal,
+        body: JSON.stringify({
+          sakthaiModel: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+          baselineModel: "Qwen/Qwen2.5-3B-Instruct",
+          executeLiveSakthai: true,
+          testCases: [
+            {
+              id: "abort-bench-1",
+              agent: "dream",
+              title: "Hold until disconnect",
+              language: "EN",
+              prompt: "HOLD_FOR_BENCH_ABORT",
+              expectedTool: "create_vision_milestone",
+              sakthaiResponse: "",
+              baselineResponse: "Baseline",
+            },
+          ],
+        }),
+      });
+      assert.equal(benchRes.status, 200);
+      const reader = benchRes.body!.getReader();
+      await reader.read();
+      benchCtrl.abort();
+      await reader.cancel().catch(() => undefined);
+
+      const deadline = Date.now() + 1500;
+      while (!benchStreamSignalAborted && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      assert.equal(benchStreamSignalAborted, true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      await unloadSakthaiModel();
+      setSakthaiLlamaEngineHooksForTest(null);
+      if (prevDir === undefined) {
+        delete process.env.SAKTHAI_MODELS_DIR;
+      } else {
+        process.env.SAKTHAI_MODELS_DIR = prevDir;
+      }
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
 });
 

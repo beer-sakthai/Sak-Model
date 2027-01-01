@@ -177,4 +177,96 @@ test.describe("Model Card Filtering, Semantic Search & README Inspector — Play
       /SakThai Context 3B v8\.1/
     );
   });
+
+  test("switches Hugging Face author handle, triggers cache-busting Refresh, and hands off model cards to Rubric Judge & Deep Reasoner", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    const repoView = page.locator("app-repositories");
+    const requestedProfileUrls: string[] = [];
+
+    await page.route("**/api/v2/hub/profile*", async (route) => {
+      const url = route.request().url();
+      requestedProfileUrls.push(url);
+      if (url.includes("author=CustomLab")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            schemaVersion: "2.0",
+            source: "huggingface-hub-v2",
+            fetchedAt: new Date().toISOString(),
+            fromCache: false,
+            data: {
+              author: "CustomLab",
+              syncedAt: new Date().toISOString(),
+              profile: {
+                username: "CustomLab",
+                fullname: "Custom Thai AI Lab",
+                avatarUrl: null,
+                bio: "Open-weight Thai research collective.",
+                followers: 128,
+              },
+              stats: {
+                totalRepos: 1,
+                models: 1,
+                datasets: 0,
+                spaces: 0,
+                totalDownloads: 750,
+                totalLikes: 34,
+              },
+              repos: [
+                {
+                  id: "CustomLab/thai-micro-0.5b-GGUF",
+                  shortName: "thai-micro-0.5b-GGUF",
+                  kind: "model",
+                  family: "Open Releases",
+                  pipelineTag: "text-generation",
+                  libraryName: "gguf",
+                  downloads: 750,
+                  likes: 34,
+                  tags: ["gguf", "thai"],
+                  lastModified: "2026-12-22T00:00:00.000Z",
+                  url: "https://huggingface.co/CustomLab/thai-micro-0.5b-GGUF",
+                },
+              ],
+            },
+          }),
+        });
+        return;
+      }
+      await route.fallback();
+    });
+
+    // 1) Switch author handle -> Load Hub
+    await repoView.locator('input[name="handleInput"]').fill("CustomLab");
+    await repoView.getByRole("button", { name: "Load Hub", exact: true }).click();
+    await expect(repoView.getByRole("heading", { name: "Custom Thai AI Lab" })).toBeVisible();
+    await expect(repoView.getByText("thai-micro-0.5b-GGUF")).toBeVisible();
+
+    // 2) Click Refresh -> verify refresh=true query parameter is sent
+    await repoView.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect
+      .poll(() => requestedProfileUrls.some((u) => u.includes("author=CustomLab") && u.includes("refresh=true")))
+      .toBe(true);
+
+    // 3) Inspect README -> hand off to Rubric Judge ("Score Readiness")
+    await repoView.getByRole("button", { name: "Inspect", exact: true }).first().click();
+    await expect(repoView.getByRole("button", { name: "Score Readiness", exact: true })).toBeVisible();
+    await repoView.getByRole("button", { name: "Score Readiness", exact: true }).click();
+
+    await expect(page.locator("app-rubric-judge")).toBeVisible();
+    await expect(page.locator('app-rubric-judge textarea[name="rubricInput"]')).not.toHaveValue("");
+
+    // 4) Return to Repositories -> Inspect README -> hand off to Deep Reasoner
+    const primaryNav = page.getByRole("navigation", { name: "Primary studio navigation" });
+    await primaryNav.getByRole("button", { name: "Repositories" }).click();
+    await repoView.getByRole("button", { name: "Inspect", exact: true }).first().click();
+    await repoView.getByRole("button", { name: "Deep Reasoner", exact: true }).click();
+
+    await expect(page.locator("app-deep-reasoner")).toBeVisible();
+    await expect(page.locator("app-deep-reasoner")).toContainText("CustomLab/thai-micro-0.5b-GGUF");
+
+    errors.assertZeroErrors();
+  });
 });
