@@ -612,6 +612,188 @@ test.describe("Interactive Sak Cycle Stages — Playwright E2E", () => {
 
     errors.assertZeroErrors();
   });
+
+  test("animates the spring-physics dial rotor smoothly and toggles Stage SFX with live harmonic note feedback", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    const visualizer = page.locator("app-sak-cycle-visualizer");
+
+    // Verify initial Dream stage chord readout and Stage SFX enabled by default
+    await expect(visualizer.getByText("D maj9 (D5)")).toBeVisible();
+    const sfxBtn = visualizer.getByRole("button", { name: /stage selection sound effects/i });
+    await expect(sfxBtn).toBeVisible();
+    await expect(sfxBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(sfxBtn).toHaveText("Stage SFX On");
+
+    // Jump across the dial to Stage 04 Joy (180 deg) and verify spring rotor settles onto 180deg
+    await visualizer.getByRole("button", { name: /04\s+Joy/i }).first().click();
+    await expect(visualizer.getByText("Angle 180°")).toBeVisible();
+    await expect(visualizer.getByText("A6 (A5)")).toBeVisible();
+
+    const rotor = visualizer.locator(".sak-dial-rotor");
+    await expect
+      .poll(
+        async () => {
+          const style = (await rotor.getAttribute("style")) ?? "";
+          const match = /rotate\((-?\d+(?:\.\d+)?)deg\)/.exec(style);
+          return match ? Number(match[1]) : Number.NaN;
+        },
+        { timeout: 3000 }
+      )
+      .toBeCloseTo(180, 0);
+
+    // Toggle Stage SFX off and verify localStorage persistence
+    await sfxBtn.click();
+    await expect(sfxBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(sfxBtn).toHaveText("Stage SFX Off");
+    const persistedOff = await page.evaluate(() =>
+      window.localStorage.getItem("sakthai_stage_sfx_enabled_v1")
+    );
+    expect(persistedOff).toBe("false");
+
+    // Toggle Stage SFX back on and advance to Stage 05 Trust
+    await sfxBtn.click();
+    await expect(sfxBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(sfxBtn).toHaveText("Stage SFX On");
+
+    await visualizer.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(visualizer.getByText("Angle 240°")).toBeVisible();
+    await expect(visualizer.getByText("Bm7 (B5)")).toBeVisible();
+
+    errors.assertZeroErrors();
+  });
+
+  test("expands the dedicated Dream stage latent space panel for conceptual seed discovery, SLERP/LERP blending, and Chat handoff", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    const visualizer = page.locator("app-sak-cycle-visualizer");
+
+    // On Stage 01 Dream by default, Dream latent panel is visible & collapsed
+    const toggleBtn = visualizer.getByRole("button", { name: "Expand Latent Panel" });
+    await expect(toggleBtn).toBeVisible();
+    await expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+
+    // Expand panel
+    await toggleBtn.click();
+    const collapseBtn = visualizer.getByRole("button", { name: "Collapse Panel" });
+    await expect(collapseBtn).toBeVisible();
+    await expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
+
+    const panel = visualizer.locator("app-dream-latent-panel");
+    await expect(panel.getByText("2D Latent Manifold Projection")).toBeVisible();
+    await expect(panel.getByText("Discovered Conceptual Seeds (Seed #42)")).toBeVisible();
+    await expect(panel.getByText("Spherical Geodesic")).toBeVisible();
+
+    // Switch to Linear LERP, pick divergent drift 0.85, adjust alpha slider, and advance seed
+    await panel.getByRole("button", { name: "Linear LERP", exact: true }).click();
+    await expect(panel.getByText("Euclidean Chord")).toBeVisible();
+
+    await panel.getByRole("button", { name: "0.85", exact: true }).click();
+    await expect(panel.getByText("Frontier Discovery").first()).toBeVisible();
+
+    await panel.locator("#dreamAlphaSlider").fill("0.75");
+    await panel.getByRole("button", { name: "Next Seed #43", exact: true }).click();
+    await expect(panel.getByText("Discovered Conceptual Seeds (Seed #43)")).toBeVisible();
+    await expect(panel.locator("pre")).toContainText('"seed_id": "sak-seed-43"');
+    await expect(panel.locator("pre")).toContainText('"interpolation": "lerp"');
+    await expect(panel.locator("pre")).toContainText('"alpha": 0.75');
+
+    // Send conceptual seed prompt directly into SakThai Chat under the Dream persona
+    await panel.getByRole("button", { name: "Send Seed to Chat" }).click();
+    const chatPrompt = page.locator('app-sakthai-chat textarea[name="prompt"]');
+    await expect(chatPrompt).toHaveValue(/#43, LERP α=0\.75, drift=0\.85/i);
+    await expect(page.locator("app-sakthai-chat").getByText("dream", { exact: true })).toBeVisible();
+
+    // Reset latent space and collapse panel cleanly
+    await panel.getByRole("button", { name: "Reset Latent Space", exact: true }).click();
+    await expect(panel.getByText("Discovered Conceptual Seeds (Seed #42)")).toBeVisible();
+    await expect(panel.getByText("Spherical Geodesic")).toBeVisible();
+
+    await collapseBtn.click();
+    await expect(visualizer.getByRole("button", { name: "Expand Latent Panel" })).toBeVisible();
+
+    // Advancing to Stage 02 Hope hides the Dream latent panel
+    await visualizer.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(visualizer.getByText("Stage 02 of 06")).toBeVisible();
+    await expect(visualizer.locator("app-dream-latent-panel")).toBeHidden();
+
+    errors.assertZeroErrors();
+  });
+
+  test("honors prefers-reduced-motion by snapping the dial rotor cleanly and preserves zero horizontal overflow on mobile (390x844)", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+
+    // 1) Reduced motion: rotor snaps directly to 180deg without waiting on spring oscillation or particle bursts
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const visualizer = page.locator("app-sak-cycle-visualizer");
+    await visualizer.getByRole("button", { name: /04\s+Joy/i }).first().click();
+    await expect(visualizer.locator(".sak-dial-rotor")).toHaveAttribute("style", /rotate\(180deg\)/);
+    await expect(visualizer.locator('[data-testid="sak-particle-layer"]')).toHaveCount(0);
+
+    // 2) Mobile 390x844 responsive check with expanded Dream Latent & Growth panels
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visualizer.getByRole("button", { name: /01\s+Dream/i }).first().click();
+    await visualizer.getByRole("button", { name: "Expand Latent Panel" }).click();
+    await expect(visualizer.locator("app-dream-latent-panel")).toBeVisible();
+
+    const overflowDream = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflowDream).toBeLessThanOrEqual(2);
+
+    await visualizer.getByRole("button", { name: /06\s+Growth/i }).first().click();
+    await visualizer.getByRole("button", { name: "Expand Growth Panel" }).click();
+    await expect(visualizer.locator("app-growth-evolution-panel")).toBeVisible();
+
+    const overflowGrowth = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflowGrowth).toBeLessThanOrEqual(2);
+
+    errors.assertZeroErrors();
+  });
+
+  test("emits smooth metallic particle bursts between stage selections, supports Bursts On/Off toggle, and decays cleanly to zero", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    const visualizer = page.locator("app-sak-cycle-visualizer");
+
+    const burstsToggle = visualizer.getByRole("button", { name: /stage transition particle bursts/i });
+    await expect(burstsToggle).toHaveText("Bursts On");
+    await expect(burstsToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Selecting Stage 02 Hope triggers immediate departure + wake + arrival metallic particles
+    await visualizer.getByRole("button", { name: /02\s+Hope/i }).first().click();
+    const particleLayer = visualizer.locator('[data-testid="sak-particle-layer"]');
+    await expect(particleLayer).toBeVisible();
+    const primitiveCount = await particleLayer.locator("line, circle, polygon").count();
+    expect(primitiveCount).toBeGreaterThanOrEqual(6);
+
+    // Particles decay smoothly back to zero so the rAF loop halts cleanly
+    await expect(particleLayer).toHaveCount(0, { timeout: 3000 });
+
+    // Toggling Bursts Off suppresses particle rendering on subsequent stage switches
+    await burstsToggle.click();
+    await expect(burstsToggle).toHaveText("Bursts Off");
+    await expect(burstsToggle).toHaveAttribute("aria-pressed", "false");
+    await visualizer.getByRole("button", { name: /05\s+Trust/i }).first().click();
+    await expect(particleLayer).toHaveCount(0);
+
+    // Toggling Bursts On fires an immediate preview arrival burst on the current stage
+    await burstsToggle.click();
+    await expect(burstsToggle).toHaveText("Bursts On");
+    await expect(particleLayer).toBeVisible();
+
+    errors.assertZeroErrors();
+  });
 });
+
+
+
 
 

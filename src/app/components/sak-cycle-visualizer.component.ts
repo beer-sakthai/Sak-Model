@@ -26,11 +26,31 @@ import {
 } from "../utils/sak-cycle";
 import type { HouseOfSakAgentId } from "../../types/studio";
 import { DreamBlueprintModalComponent } from "./dream-blueprint-modal.component";
+import { DreamLatentPanelComponent } from "./dream-latent-panel.component";
 import { HopePipelinePanelComponent } from "./hope-pipeline-panel.component";
 import { CareAlignmentPanelComponent } from "./care-alignment-panel.component";
 import { JoyRlModalComponent } from "./joy-rl-modal.component";
 import { TrustProvenancePanelComponent } from "./trust-provenance-panel.component";
 import { GrowthEvolutionPanelComponent } from "./growth-evolution-panel.component";
+import {
+  DEFAULT_SPRING_ROTOR_CONFIG,
+  computeRotorTrailArcPath,
+  createSpringRotorState,
+  retargetSpringRotor,
+  stepSpringRotor,
+  type SpringRotorState,
+} from "../utils/dial-spring";
+import {
+  formatDiamondPoints,
+  mergeCycleParticles,
+  spawnArrivalBurst,
+  spawnDepartureBurst,
+  spawnPulseWakeParticles,
+  stepCycleParticles,
+  type CycleParticle,
+} from "../utils/cycle-particles";
+
+const PARTICLE_BURSTS_STORAGE_KEY = "sakthai_cycle_particle_bursts_v1";
 
 type VisualizerViewMode = "orbital" | "timeline";
 type PlaybackSpeed = 0.5 | 1 | 2;
@@ -61,6 +81,7 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
   imports: [
     CommonModule,
     DreamBlueprintModalComponent,
+    DreamLatentPanelComponent,
     HopePipelinePanelComponent,
     CareAlignmentPanelComponent,
     JoyRlModalComponent,
@@ -255,22 +276,60 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                 <circle cx="220" cy="214" r="154" fill="none" stroke="#1F1F26" stroke-width="1.2" stroke-dasharray="4 5" />
                 <circle cx="220" cy="214" r="94" fill="none" stroke="#222229" stroke-width="1" />
 
-                <!-- Rotating Pointer Rotor Locking Smoothly Onto Active Stage -->
+                <!-- Kinetic Spring Velocity Trail Arc -->
+                @if (rotorTrail(); as trail) {
+                  @if (trail.opacity > 0 && trail.path) {
+                    <path
+                      [attr.d]="trail.path"
+                      fill="none"
+                      [attr.stroke]="stageAccentHex(activeStage())"
+                      [attr.stroke-opacity]="trail.opacity"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                    />
+                  }
+                }
+
+                <!-- Spring-Driven Horological Pointer Rotor Locking Onto Active Stage -->
                 <g
                   class="sak-dial-rotor"
-                  [style.transform]="'rotate(' + dialAngle() + 'deg)'"
+                  [style.transform]="'rotate(' + renderDialAngle() + 'deg)'"
                 >
+                  <!-- Subtle Counterweight Tail -->
                   <line
                     x1="220"
-                    y1="142"
+                    y1="214"
                     x2="220"
-                    y2="104"
-                    stroke="#E5C158"
-                    stroke-width="2"
+                    y2="294"
+                    stroke="#5A4A22"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-opacity="0.5"
+                  />
+                  <!-- Primary Tapered Needle Shaft -->
+                  <line
+                    x1="220"
+                    y1="145"
+                    x2="220"
+                    y2="103"
+                    [attr.stroke]="stageAccentHex(activeStage())"
+                    stroke-width="2.2"
                     stroke-linecap="round"
                   />
-                  <polygon points="220,95 215.5,105 224.5,105" fill="#E5C158" />
-                  <circle cx="220" cy="142" r="2.8" fill="#B87333" />
+                  <!-- Faceted Compass Tip -->
+                  <polygon
+                    points="220,92 214.5,105.5 220,102.5 225.5,105.5"
+                    [attr.fill]="stageAccentHex(activeStage())"
+                  />
+                  <!-- Inner Jewel Detent Ring -->
+                  <circle
+                    cx="220"
+                    cy="145"
+                    r="3.2"
+                    fill="#B87333"
+                    stroke="#F0D37A"
+                    stroke-width="0.9"
+                  />
                 </g>
 
                 <!-- Base Clockwise Cycle Arcs -->
@@ -318,6 +377,52 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                       stroke="#08080A"
                       stroke-width="1"
                     />
+                  </g>
+                }
+
+                <!-- Smooth Metallic Transition Particle Bursts (Departure, Pulse Wake & Arrival Corona) -->
+                @if (activeParticles().length > 0) {
+                  <g
+                    class="sak-particle-layer pointer-events-none"
+                    data-testid="sak-particle-layer"
+                    aria-hidden="true"
+                  >
+                    @for (p of activeParticles(); track p.id) {
+                      @if (p.kind === 'spark') {
+                        <line
+                          [attr.x1]="p.tailX"
+                          [attr.y1]="p.tailY"
+                          [attr.x2]="p.x"
+                          [attr.y2]="p.y"
+                          [attr.stroke]="p.color"
+                          [attr.stroke-width]="p.radius"
+                          [attr.stroke-opacity]="p.opacity"
+                          stroke-linecap="round"
+                        />
+                      } @else if (p.kind === 'diamond') {
+                        <polygon
+                          [attr.points]="diamondPoints(p)"
+                          [attr.fill]="p.color"
+                          [attr.fill-opacity]="p.opacity"
+                          [attr.transform]="'rotate(' + p.rotationDeg + ' ' + p.x + ' ' + p.y + ')'"
+                        />
+                      } @else {
+                        <circle
+                          [attr.cx]="p.x"
+                          [attr.cy]="p.y"
+                          [attr.r]="p.radius * 2.15 * p.scale"
+                          [attr.fill]="p.color"
+                          [attr.fill-opacity]="p.opacity * 0.24"
+                        />
+                        <circle
+                          [attr.cx]="p.x"
+                          [attr.cy]="p.y"
+                          [attr.r]="p.radius * p.scale"
+                          [attr.fill]="p.color"
+                          [attr.fill-opacity]="p.opacity"
+                        />
+                      }
+                    }
                   </g>
                 }
 
@@ -617,6 +722,36 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                   }
                 </button>
 
+                <button
+                  type="button"
+                  data-sound="silent"
+                  (click)="toggleStageSfx()"
+                  [attr.aria-pressed]="audio.stageSfxEnabled()"
+                  [attr.aria-label]="audio.stageSfxEnabled() ? 'Disable stage selection sound effects' : 'Enable stage selection sound effects'"
+                  [class]="
+                    audio.stageSfxEnabled()
+                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#141418] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#101014] border border-[#26262C] text-[#8E919B] hover:text-[#ECECEF] hover:border-[#3A3A44] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                  "
+                >
+                  <span>{{ audio.stageSfxEnabled() ? 'Stage SFX On' : 'Stage SFX Off' }}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-sound="tab"
+                  (click)="toggleParticleBursts()"
+                  [attr.aria-pressed]="particleBurstsEnabled()"
+                  [attr.aria-label]="particleBurstsEnabled() ? 'Disable stage transition particle bursts' : 'Enable stage transition particle bursts'"
+                  [class]="
+                    particleBurstsEnabled()
+                      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#141418] border border-[#3B321C] text-[var(--accent-bright)] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#101014] border border-[#26262C] text-[#8E919B] hover:text-[#ECECEF] hover:border-[#3A3A44] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                  "
+                >
+                  <span>{{ particleBurstsEnabled() ? 'Bursts On' : 'Bursts Off' }}</span>
+                </button>
+
                 <label class="inline-flex items-center gap-2 text-[11px] font-mono text-[#9EA0AA]">
                   <span class="whitespace-nowrap">Volume</span>
                   <input
@@ -639,7 +774,7 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                 <span class="text-[var(--accent-secondary)]">{{ audio.trackTitle }}</span>
                 <span aria-hidden="true">·</span>
                 <span class="text-[#C0C2C9]">
-                  {{ isBgAudioPaused() ? 'Paused' : 'Background Loop' }}
+                  {{ activeSoundProfile().chordName }} ({{ activeSoundProfile().noteLabel }})
                 </span>
               </div>
             </div>
@@ -755,6 +890,11 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
                     Explore Dream Blueprint
                   </button>
                 </div>
+
+                <!-- Dream Stage Interactive Expansion Panel: Generative Conceptual Seed Discovery & Latent Space Exploration -->
+                <app-dream-latent-panel
+                  (sendLatentPrompt)="handleDreamBlueprintPrompt($event)"
+                ></app-dream-latent-panel>
               }
 
               <!-- Hope Stage Interactive Expansion Panel: Zero-Shot Inference Pipelines & Generation Latency -->
@@ -895,15 +1035,23 @@ export class SakCycleVisualizerComponent implements OnDestroy {
   readonly hoveredStageId = signal<HouseOfSakAgentId | null>(null);
   readonly autoCycling = signal<boolean>(false);
   readonly dialAngle = signal<number>(0);
+  readonly renderDialAngle = signal<number>(0);
+  readonly rotorVelocity = signal<number>(0);
   readonly transitionTick = signal<number>(1);
   readonly visitedIds = signal<HouseOfSakAgentId[]>(["dream"]);
   readonly transitionTrail = signal<string[]>(["Dream"]);
   readonly signalPulse = signal<{ x: number; y: number; opacity: number } | null>(null);
+  readonly activeParticles = signal<CycleParticle[]>([]);
+  readonly particleBurstsEnabled = signal<boolean>(this.readParticlePreference());
   readonly dreamModalOpen = signal<boolean>(false);
   readonly joyModalOpen = signal<boolean>(false);
 
   private cycleTimer: ReturnType<typeof setInterval> | null = null;
   private rafId: number | null = null;
+  private springRafId: number | null = null;
+  private particleRafId: number | null = null;
+  private particleIdCounter = 1;
+  private springState: SpringRotorState = createSpringRotorState(0);
 
   readonly activeStage = computed(() => getSakStageById(this.activeStageId()));
   readonly previousStage = computed(() => getSakStageById(this.previousStageId()));
@@ -922,6 +1070,16 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     }
     return computeTransitionArc(this.previousStage(), this.activeStage(), 22);
   });
+
+  readonly rotorTrail = computed(() =>
+    computeRotorTrailArcPath(
+      ORBIT_CENTER_X,
+      ORBIT_CENTER_Y,
+      118,
+      this.renderDialAngle(),
+      this.rotorVelocity()
+    )
+  );
 
   readonly visitedCount = computed(() => this.visitedIds().length);
   readonly recentTrail = computed(() => this.transitionTrail().slice(-5));
@@ -952,10 +1110,42 @@ export class SakCycleVisualizerComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.stopAutoCycle();
     this.cancelPulseAnimation();
+    this.cancelRotorSpring();
+    this.clearParticles();
   }
 
   toggleCycleAudioMute(): void {
     this.audio.toggleCycleAudioMute();
+  }
+
+  toggleStageSfx(): void {
+    this.audio.toggleStageSfx();
+  }
+
+  toggleParticleBursts(): void {
+    const next = !this.particleBurstsEnabled();
+    this.particleBurstsEnabled.set(next);
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(PARTICLE_BURSTS_STORAGE_KEY, next ? "on" : "off");
+      }
+    } catch {
+      // Ignore storage access errors in private browsing contexts
+    }
+    if (!next) {
+      this.clearParticles();
+    } else if (!this.prefersReducedMotion()) {
+      this.enqueueParticles(
+        spawnArrivalBurst(this.activeStage(), {
+          nextId: () => this.particleIdCounter++,
+          isCycleBloom: false,
+        })
+      );
+    }
+  }
+
+  diamondPoints(p: CycleParticle): string {
+    return formatDiamondPoints(p.x, p.y, p.radius, p.scale);
   }
 
   toggleAmbientSynth(): void {
@@ -1001,12 +1191,23 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     const prevIdx = this.activeStage().index;
     this.stopAutoCycle();
     this.cancelPulseAnimation();
+    this.clearParticles();
     this.previousStageId.set("dream");
     this.activeStageId.set("dream");
-    this.dialAngle.set(computeShortestRotation(this.dialAngle(), 0));
+    const targetAngle = computeShortestRotation(this.dialAngle(), 0);
+    this.dialAngle.set(targetAngle);
+    this.animateRotorSpring(targetAngle, true);
     this.visitedIds.set(["dream"]);
     this.transitionTrail.set(["Dream"]);
     this.transitionTick.update((n) => n + 1);
+    if (prevIdx !== 0 && this.particleBurstsEnabled() && !this.prefersReducedMotion()) {
+      this.enqueueParticles(
+        spawnArrivalBurst(this.stages[0], {
+          nextId: () => this.particleIdCounter++,
+          isCycleBloom: prevIdx === this.stages.length - 1,
+        })
+      );
+    }
     this.audio.playStageTransition(prevIdx, 0);
     this.stageChanged.emit(this.stages[0]);
   }
@@ -1083,36 +1284,110 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     const prev = this.activeStage();
     this.previousStageId.set(prev.id);
     this.activeStageId.set(target.id);
-    this.dialAngle.set(computeShortestRotation(this.dialAngle(), target.index));
+    const targetAngle = computeShortestRotation(this.dialAngle(), target.index);
+    this.dialAngle.set(targetAngle);
+    this.animateRotorSpring(targetAngle, playSound);
     this.transitionTick.update((n) => n + 1);
 
     this.visitedIds.update((list) => (list.includes(target.id) ? list : [...list, target.id]));
     if (prev.id !== target.id) {
       this.transitionTrail.update((trail) => [...trail.slice(-11), target.label]);
       const arc = computeTransitionArc(prev, target, 22);
-      this.animateSignalPulse(arc);
+      const isCycleBloom = prev.index === this.stages.length - 1 && target.index === 0;
+      if (this.particleBurstsEnabled() && !this.prefersReducedMotion()) {
+        this.enqueueParticles(
+          spawnDepartureBurst(prev, target, arc, {
+            nextId: () => this.particleIdCounter++,
+            isCycleBloom,
+          })
+        );
+      }
+      this.animateSignalPulse(arc, prev, target, isCycleBloom);
     }
 
     if (playSound) {
       this.audio.playStageTransition(prev.index, target.index);
-    } else if (this.audio.ambientActive()) {
+    } else if (this.audio.stageSfxEnabled() || this.audio.ambientActive()) {
       this.audio.playStageTransition(prev.index, target.index, { subtle: true });
     } else {
       this.audio.morphAmbientToStage(target.index);
     }
   }
 
-  private animateSignalPulse(arc: SakCycleFlowArc): void {
+  private animateRotorSpring(targetAngle: number, playDetents: boolean): void {
+    if (
+      typeof window === "undefined" ||
+      typeof requestAnimationFrame === "undefined" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      this.cancelRotorSpring();
+      this.springState = createSpringRotorState(targetAngle);
+      this.renderDialAngle.set(targetAngle);
+      this.rotorVelocity.set(0);
+      return;
+    }
+
+    const delta = targetAngle - this.springState.angle;
+    // Gentle initial rotational impulse aligned with swing direction for responsive horological feel
+    const impulse = Math.abs(delta) > 1 ? Math.sign(delta) * Math.min(72, Math.abs(delta) * 0.45) : 0;
+    this.springState = retargetSpringRotor(this.springState, targetAngle, impulse);
+
+    if (this.springRafId !== null) {
+      return;
+    }
+
+    let prevMs = performance.now();
+    const tick = (nowMs: number) => {
+      const dtSec = Math.max(0.001, (nowMs - prevMs) / 1000);
+      prevMs = nowMs;
+
+      const step = stepSpringRotor(this.springState, dtSec, DEFAULT_SPRING_ROTOR_CONFIG);
+      this.springState = step.state;
+      this.renderDialAngle.set(step.state.angle);
+      this.rotorVelocity.set(step.state.velocity);
+
+      if (playDetents && step.crossedDetents.length > 0 && !step.state.settled) {
+        const pan = Math.sin(((step.state.angle % 360) * Math.PI) / 180) * 0.32;
+        this.audio.playRotorDetent(step.state.velocity, pan);
+      }
+
+      if (!step.state.settled) {
+        this.springRafId = requestAnimationFrame(tick);
+      } else {
+        this.springRafId = null;
+        this.rotorVelocity.set(0);
+      }
+    };
+
+    this.springRafId = requestAnimationFrame(tick);
+  }
+
+  private cancelRotorSpring(): void {
+    if (this.springRafId !== null && typeof cancelAnimationFrame !== "undefined") {
+      cancelAnimationFrame(this.springRafId);
+      this.springRafId = null;
+    }
+    this.rotorVelocity.set(0);
+  }
+
+  private animateSignalPulse(
+    arc: SakCycleFlowArc,
+    fromStage: SakCycleStageDetail,
+    toStage: SakCycleStageDetail,
+    isCycleBloom: boolean
+  ): void {
     this.cancelPulseAnimation();
     if (typeof window === "undefined" || typeof requestAnimationFrame === "undefined") {
       return;
     }
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (this.prefersReducedMotion()) {
       return;
     }
 
     const durationMs = 480;
     const startMs = performance.now();
+    let lastWakeEmitMs = startMs - 40;
+    let arrivalBurstFired = false;
 
     const step = (now: number) => {
       const rawT = Math.min(1, (now - startMs) / durationMs);
@@ -1121,6 +1396,43 @@ export class SakCycleVisualizerComponent implements OnDestroy {
       const pt = sampleQuadraticBezier(arc, easedT);
       const opacity = rawT < 0.82 ? 1 : Number(((1 - rawT) / 0.18).toFixed(2));
       this.signalPulse.set({ x: pt.x, y: pt.y, opacity });
+
+      if (this.particleBurstsEnabled()) {
+        // Emit smooth wake embers behind the traveling pulse every ~36ms
+        if (rawT < 0.86 && now - lastWakeEmitMs >= 36) {
+          lastWakeEmitMs = now;
+          // Exact quadratic Bezier derivative B'(t) = 2(1-t)(P1-P0) + 2t(P2-P1)
+          const inv = 1 - easedT;
+          const tangentDx = 2 * inv * (arc.ctrlX - arc.x1) + 2 * easedT * (arc.x2 - arc.ctrlX);
+          const tangentDy = 2 * inv * (arc.ctrlY - arc.y1) + 2 * easedT * (arc.y2 - arc.ctrlY);
+          this.enqueueParticles(
+            spawnPulseWakeParticles(
+              pt.x,
+              pt.y,
+              tangentDx,
+              tangentDy,
+              fromStage.metal,
+              toStage.metal,
+              easedT,
+              {
+                nextId: () => this.particleIdCounter++,
+                isCycleBloom,
+              }
+            )
+          );
+        }
+
+        // Fire luminous arrival corona burst right as the pulse docks with the destination node
+        if (!arrivalBurstFired && rawT >= 0.82) {
+          arrivalBurstFired = true;
+          this.enqueueParticles(
+            spawnArrivalBurst(toStage, {
+              nextId: () => this.particleIdCounter++,
+              isCycleBloom,
+            })
+          );
+        }
+      }
 
       if (rawT < 1) {
         this.rafId = requestAnimationFrame(step);
@@ -1139,6 +1451,57 @@ export class SakCycleVisualizerComponent implements OnDestroy {
       this.rafId = null;
     }
     this.signalPulse.set(null);
+  }
+
+  private enqueueParticles(incoming: CycleParticle[]): void {
+    if (incoming.length === 0 || typeof window === "undefined" || typeof requestAnimationFrame === "undefined") {
+      return;
+    }
+    this.activeParticles.update((current) => mergeCycleParticles(current, incoming));
+    if (this.particleRafId !== null) {
+      return;
+    }
+
+    let prevMs = performance.now();
+    const tick = (nowMs: number) => {
+      const dtSec = Math.max(0.001, (nowMs - prevMs) / 1000);
+      prevMs = nowMs;
+
+      const updated = stepCycleParticles(this.activeParticles(), dtSec);
+      this.activeParticles.set(updated);
+
+      if (updated.length > 0) {
+        this.particleRafId = requestAnimationFrame(tick);
+      } else {
+        this.particleRafId = null;
+      }
+    };
+
+    this.particleRafId = requestAnimationFrame(tick);
+  }
+
+  private clearParticles(): void {
+    if (this.particleRafId !== null && typeof cancelAnimationFrame !== "undefined") {
+      cancelAnimationFrame(this.particleRafId);
+      this.particleRafId = null;
+    }
+    this.activeParticles.set([]);
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+    );
+  }
+
+  private readParticlePreference(): boolean {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem(PARTICLE_BURSTS_STORAGE_KEY) !== "off";
+    } catch {
+      return true;
+    }
   }
 
   private restartTimer(): void {

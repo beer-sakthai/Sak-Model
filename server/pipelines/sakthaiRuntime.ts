@@ -61,6 +61,38 @@ export interface SakthaiInferenceResult {
   tokensPerSec: number;
 }
 
+export interface SakthaiChatSessionLike {
+  setChatHistory?: (
+    history: Array<
+      { type: "system"; text: string } | { type: "user"; text: string } | { type: "model"; response: string[] }
+    >
+  ) => void;
+  prompt: (
+    text: string,
+    options: {
+      maxTokens?: number;
+      temperature?: number;
+      signal?: AbortSignal;
+      onTextChunk?: (chunk: string) => void;
+    }
+  ) => Promise<string>;
+}
+
+export interface SakthaiLlamaEngineHooks {
+  getLlama?: () => Promise<Llama>;
+  createChatSession?: (options: {
+    contextSequence: ReturnType<LlamaContext["getSequence"]>;
+    systemPrompt?: string;
+  }) => SakthaiChatSessionLike;
+}
+
+let testLlamaHooks: SakthaiLlamaEngineHooks | null = null;
+
+export function setSakthaiLlamaEngineHooksForTest(hooks: SakthaiLlamaEngineHooks | null): void {
+  testLlamaHooks = hooks;
+  llamaInstance = null;
+}
+
 function resolveModelsDir(): string {
   return path.resolve(
     process.cwd(),
@@ -280,10 +312,12 @@ export function cancelSakthaiModelDownload(modelId: string): boolean {
 
 async function getLlamaEngine(): Promise<Llama> {
   if (!llamaInstance) {
-    llamaInstance = await getLlama({
-      gpu: false,
-      build: "never",
-    });
+    llamaInstance = testLlamaHooks?.getLlama
+      ? await testLlamaHooks.getLlama()
+      : await getLlama({
+          gpu: false,
+          build: "never",
+        });
   }
   return llamaInstance;
 }
@@ -397,12 +431,18 @@ export async function generateWithSakthai(params: {
     let tokenCount = 0;
 
     try {
-      const session = new LlamaChatSession({
-        contextSequence: sequence,
-        systemPrompt:
-          params.systemPrompt ||
-          "You are SakThai, a bilingual Thai/English AI assistant and House of Sak tool-calling specialist built by Nanthasit Burankum. Be accurate, concise, and helpful.",
-      });
+      const sysPrompt =
+        params.systemPrompt ||
+        "You are SakThai, a bilingual Thai/English AI assistant and House of Sak tool-calling specialist built by Nanthasit Burankum. Be accurate, concise, and helpful.";
+      const session: SakthaiChatSessionLike = testLlamaHooks?.createChatSession
+        ? testLlamaHooks.createChatSession({
+            contextSequence: sequence,
+            systemPrompt: sysPrompt,
+          })
+        : new LlamaChatSession({
+            contextSequence: sequence,
+            systemPrompt: sysPrompt,
+          });
 
       const responseText = await session.prompt(params.prompt.trim(), {
         maxTokens: Math.min(1024, Math.max(32, params.maxTokens ?? 320)),
@@ -466,10 +506,14 @@ export async function chatWithSakthai(params: {
         }
       }
 
-      const session = new LlamaChatSession({
-        contextSequence: sequence,
-      });
-      session.setChatHistory(chatHistory);
+      const session: SakthaiChatSessionLike = testLlamaHooks?.createChatSession
+        ? testLlamaHooks.createChatSession({
+            contextSequence: sequence,
+          })
+        : new LlamaChatSession({
+            contextSequence: sequence,
+          });
+      session.setChatHistory?.(chatHistory);
 
       const responseText = await session.prompt(params.message.trim(), {
         maxTokens: Math.min(1024, Math.max(32, params.maxTokens ?? 400)),

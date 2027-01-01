@@ -102,7 +102,7 @@ describe("Sak Cycle ambient harmonic synthesizer model", () => {
     assert.ok(lowTrans > 0 && midTrans > lowTrans && maxTrans > midTrans);
   });
 
-  it("plays only the single looped background MP3 track with zero synthesized Web Audio sounds", () => {
+  it("preserves the looped background MP3 track and synthesizes Web Audio stage chimes & rotor detents", () => {
     const audioAssetPath = path.resolve(
       process.cwd(),
       "public/assets/aistudio/claiming-the-crown_bfe22c05.mp3"
@@ -114,10 +114,10 @@ describe("Sak Cycle ambient harmonic synthesizer model", () => {
 
     assert.match(serviceSrc, /\/assets\/aistudio\/claiming-the-crown_bfe22c05\.mp3/);
     assert.match(serviceSrc, /audio\.loop\s*=\s*true/);
-    assert.equal(
-      /\b(AudioContext|webkitAudioContext|createOscillator|createBiquadFilter)\b/.test(serviceSrc),
-      false,
-      "MetallicAudioService must not synthesize any extra Web Audio sounds"
-    );
+    assert.match(serviceSrc, /createOscillator/);
+    assert.match(serviceSrc, /createBiquadFilter/);
+    assert.match(serviceSrc, /playRotorDetent/);
+    assert.match(serviceSrc, /stageSfxEnabled/);
   });
 });
+

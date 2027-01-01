@@ -300,7 +300,7 @@
 .sak-dial-rotor {
   transform-box: view-box;
   transform-origin: 220px 214px;
-  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
 }
 
 .sak-progress-ring {

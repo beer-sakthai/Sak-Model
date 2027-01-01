@@ -201,14 +201,21 @@ export async function dismissWelcomeTourOnInit(page: Page): Promise<void> {
   });
 }
 
-export function attachErrorGuards(page: Page): { assertZeroErrors: () => void } {
+export function attachErrorGuards(
+  page: Page,
+  options?: { ignoreConsolePatterns?: RegExp[] }
+): { assertZeroErrors: () => void } {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
+  const ignorePatterns = options?.ignoreConsolePatterns ?? [];
 
   page.on("pageerror", (err) => pageErrors.push(err.message));
   page.on("console", (msg) => {
     if (msg.type() === "error") {
-      consoleErrors.push(msg.text());
+      const text = msg.text();
+      if (!ignorePatterns.some((pattern) => pattern.test(text))) {
+        consoleErrors.push(text);
+      }
     }
   });
 

@@ -7,13 +7,16 @@ import { after, afterEach, before, describe, it } from "node:test";
 import { SAKTHAI_MODEL_CATALOG } from "../server/pipelines/sakthaiCatalog.ts";
 import {
   cancelSakthaiModelDownload,
+  chatWithSakthai,
   deleteSakthaiModel,
   enqueueInference,
   ensureActiveSakthaiLoaded,
+  generateWithSakthai,
   getActiveSakthaiSpec,
   getModelFilePath,
   getSakthaiRuntimeStatus,
   loadSakthaiModel,
+  setSakthaiLlamaEngineHooksForTest,
   startSakthaiModelDownload,
   unloadSakthaiModel,
 } from "../server/pipelines/sakthaiRuntime.ts";
@@ -39,6 +42,8 @@ before(async () => {
 
 afterEach(async () => {
   globalThis.fetch = originalFetch;
+  setSakthaiLlamaEngineHooksForTest(null);
+  await unloadSakthaiModel().catch(() => undefined);
   await deleteSakthaiModel("sakthai-0.5b-v9-q4").catch(() => undefined);
   await deleteSakthaiModel("sakthai-0.5b-v9-q8").catch(() => undefined);
 });
@@ -215,4 +220,122 @@ describe("Local SakThai GGUF runtime lifecycle & download manager", () => {
     assert.deepEqual(order, ["t1-start", "t1-end", "t2-fail", "t3-ok"]);
     assert.equal(getSakthaiRuntimeStatus().busy, false);
   });
+
+  it("loads, auto-loads, switches, streams generateWithSakthai & chatWithSakthai (8-turn window), and disposes sequences even on failure", async () => {
+    // Allocate sparse >10MB weight files for two official models
+    const modelAPath = getModelFilePath(SAKTHAI_MODEL_CATALOG[0]);
+    const modelBPath = getModelFilePath(SAKTHAI_MODEL_CATALOG[1]);
+    for (const p of [modelAPath, modelBPath]) {
+      const h = await fsp.open(p, "w");
+      await h.truncate(11 * 1024 * 1024);
+      await h.close();
+    }
+
+    let modelDisposeCount = 0;
+    let contextDisposeCount = 0;
+    let sequenceDisposeCount = 0;
+    let lastChatHistoryLength = 0;
+    let loadCalls = 0;
+    let failNextPrompt = false;
+
+    setSakthaiLlamaEngineHooksForTest({
+      getLlama: async () =>
+        ({
+          loadModel: async () => {
+            loadCalls += 1;
+            return {
+              dispose: async () => {
+                modelDisposeCount += 1;
+              },
+              createContext: async () => ({
+                dispose: async () => {
+                  contextDisposeCount += 1;
+                },
+                getSequence: () => ({
+                  dispose: () => {
+                    sequenceDisposeCount += 1;
+                  },
+                }),
+              }),
+            };
+          },
+        }) as unknown as Awaited<ReturnType<typeof import("node-llama-cpp").getLlama>>,
+      createChatSession: () => ({
+        setChatHistory(history) {
+          lastChatHistoryLength = history.length;
+        },
+        async prompt(text, options) {
+          if (failNextPrompt) {
+            throw new Error("Simulated generation abort");
+          }
+          options.onTextChunk?.("สวัสดี ");
+          options.onTextChunk?.("SakThai");
+          return `สวัสดี SakThai (${text.slice(0, 12)})`;
+        },
+      }),
+    });
+
+    // 1) ensureActiveSakthaiLoaded auto-loads the recommended 0.5B v9 model on disk
+    const loaded = await ensureActiveSakthaiLoaded();
+    assert.equal(loaded.spec.id, "sakthai-0.5b-v9-q4");
+    assert.equal(loadCalls, 1);
+
+    // 2) Calling loadSakthaiModel for the already-active model is an idempotent cache hit
+    const cached = await loadSakthaiModel("sakthai-0.5b-v9-q4");
+    assert.equal(cached.activeModelId, "sakthai-0.5b-v9-q4");
+    assert.equal(loadCalls, 1);
+
+    // 3) generateWithSakthai streams chunks, computes tokensPerSec, and disposes sequence
+    const genTokens: string[] = [];
+    const genRes = await generateWithSakthai({
+      prompt: "Summarize SakThai GGUF",
+      maxTokens: 128,
+      temperature: 0.2,
+      onToken: (chunk) => genTokens.push(chunk),
+    });
+    assert.deepEqual(genTokens, ["สวัสดี ", "SakThai"]);
+    assert.equal(genRes.modelId, "sakthai-0.5b-v9-q4");
+    assert.ok(genRes.tokensGenerated >= 2);
+    assert.ok(genRes.tokensPerSec > 0);
+    assert.equal(sequenceDisposeCount, 1);
+
+    // 4) chatWithSakthai slices history to last 8 turns (+ 1 system prompt = 9 entries)
+    const longHistory = Array.from({ length: 12 }, (_, idx) => ({
+      role: (idx % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+      content: `turn-${idx}`,
+    }));
+    const chatTokens: string[] = [];
+    const chatRes = await chatWithSakthai({
+      systemPrompt: "House of Sak",
+      history: longHistory,
+      message: "ทดสอบการสนทนา",
+      onToken: (chunk) => chatTokens.push(chunk),
+    });
+    assert.equal(lastChatHistoryLength, 9);
+    assert.deepEqual(chatTokens, ["สวัสดี ", "SakThai"]);
+    assert.equal(chatRes.modelId, "sakthai-0.5b-v9-q4");
+    assert.equal(sequenceDisposeCount, 2);
+
+    // 5) Prompt failure still disposes sequence cleanly in finally
+    failNextPrompt = true;
+    await assert.rejects(
+      () => generateWithSakthai({ prompt: "trigger error" }),
+      /Simulated generation abort/
+    );
+    assert.equal(sequenceDisposeCount, 3);
+    failNextPrompt = false;
+
+    // 6) Switching to second model disposes previous context & model
+    const switched = await loadSakthaiModel("sakthai-0.5b-v9-q8");
+    assert.equal(switched.activeModelId, "sakthai-0.5b-v9-q8");
+    assert.equal(modelDisposeCount, 1);
+    assert.equal(contextDisposeCount, 1);
+
+    // 7) Deleting the actively loaded model unloads it first and clears activeModelId
+    const afterDelete = await deleteSakthaiModel("sakthai-0.5b-v9-q8");
+    assert.equal(afterDelete.activeModelId, null);
+    assert.equal(modelDisposeCount, 2);
+    assert.equal(contextDisposeCount, 2);
+  });
 });
+

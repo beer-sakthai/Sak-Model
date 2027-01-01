@@ -90,4 +90,45 @@ describe("Markdown sanitization & SVG XML escaping security", () => {
     assert.ok(svg.includes("&lt;tool_call&gt;"));
     assert.ok(svg.includes("SakThai"));
   });
+
+  it("executes MarkdownPipe.transform() via Angular DI and handles empty inputs cleanly", async () => {
+    const { Injector, runInInjectionContext } = await import("@angular/core");
+    const { DomSanitizer } = await import("@angular/platform-browser");
+    const { default: DOMPurify } = await import("dompurify");
+    const { MarkdownPipe } = await import("../src/app/utils/markdown.pipe");
+
+    const purifyAny = DOMPurify as unknown as { sanitize?: (html: string) => string };
+    const prevSanitize = purifyAny.sanitize;
+    purifyAny.sanitize = (html: string) => html.replace(/<script[\s\S]*?<\/script>/gi, "");
+
+    try {
+      const bypassed: string[] = [];
+      const injector = Injector.create({
+        providers: [
+          {
+            provide: DomSanitizer,
+            useValue: {
+              bypassSecurityTrustHtml: (html: string) => {
+                bypassed.push(html);
+                return `SAFE:${html}`;
+              },
+            },
+          },
+        ],
+      });
+
+      const pipe = runInInjectionContext(injector, () => new MarkdownPipe());
+      assert.equal(pipe.transform(null), "");
+      assert.equal(pipe.transform(""), "");
+
+      const result = pipe.transform("**SakThai**<script>alert(1)</script>");
+      assert.equal(typeof result, "string");
+      assert.equal(bypassed.length, 1);
+      assert.match(bypassed[0], /<strong>SakThai<\/strong>/);
+      assert.ok(!bypassed[0].includes("<script>"));
+    } finally {
+      purifyAny.sanitize = prevSanitize;
+    }
+  });
 });
+

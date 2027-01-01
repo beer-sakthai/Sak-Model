@@ -1,0 +1,323 @@
+import "@angular/compiler";
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { MetallicAudioService } from "../src/app/services/metallic-audio.service";
+
+interface RecordedOsc {
+  type: string;
+  freqSets: Array<{ value: number; time: number }>;
+  freqRamps: Array<{ value: number; time: number }>;
+  startedAt: number | null;
+  stoppedAt: number | null;
+}
+
+interface RecordedPanner {
+  panSets: Array<{ value: number; time: number }>;
+  panRamps: Array<{ value: number; time: number }>;
+}
+
+function installBrowserAudioMocks(options?: {
+  autoplayRejects?: boolean;
+  audioCtxState?: AudioContextState;
+  stored?: Record<string, string>;
+}) {
+  const storage = new Map<string, string>(Object.entries(options?.stored ?? {}));
+  const listeners = new Map<string, Set<EventListener>>();
+  const oscillators: RecordedOsc[] = [];
+  const panners: RecordedPanner[] = [];
+  const audioInstances: Array<{
+    src: string;
+    loop: boolean;
+    volume: number;
+    paused: boolean;
+    playCalls: number;
+    pauseCalls: number;
+  }> = [];
+  let ctxClosed = false;
+  let resumeCalls = 0;
+
+  class MockAudioParam {
+    sets: Array<{ value: number; time: number }> = [];
+    ramps: Array<{ value: number; time: number }> = [];
+    setValueAtTime(value: number, time: number) {
+      this.sets.push({ value, time });
+      return this;
+    }
+    linearRampToValueAtTime(value: number, time: number) {
+      this.ramps.push({ value, time });
+      return this;
+    }
+    exponentialRampToValueAtTime(value: number, time: number) {
+      this.ramps.push({ value, time });
+      return this;
+    }
+  }
+
+  class MockAudioContext {
+    state: AudioContextState = options?.audioCtxState ?? "running";
+    currentTime = 1.0;
+    destination = {};
+
+    resume() {
+      resumeCalls += 1;
+      this.state = "running";
+      return Promise.resolve();
+    }
+
+    close() {
+      ctxClosed = true;
+      this.state = "closed";
+      return Promise.resolve();
+    }
+
+    createOscillator() {
+      const freq = new MockAudioParam();
+      const rec: RecordedOsc = {
+        type: "sine",
+        freqSets: freq.sets,
+        freqRamps: freq.ramps,
+        startedAt: null,
+        stoppedAt: null,
+      };
+      oscillators.push(rec);
+      return {
+        get type() {
+          return rec.type;
+        },
+        set type(v: string) {
+          rec.type = v;
+        },
+        frequency: freq,
+        connect() {
+          return this;
+        },
+        start(t = 0) {
+          rec.startedAt = t;
+        },
+        stop(t = 0) {
+          rec.stoppedAt = t;
+        },
+      };
+    }
+
+    createBiquadFilter() {
+      return {
+        type: "lowpass",
+        frequency: new MockAudioParam(),
+        Q: new MockAudioParam(),
+        connect() {
+          return this;
+        },
+      };
+    }
+
+    createGain() {
+      return {
+        gain: new MockAudioParam(),
+        connect() {
+          return this;
+        },
+      };
+    }
+
+    createStereoPanner() {
+      const pan = new MockAudioParam();
+      panners.push({ panSets: pan.sets, panRamps: pan.ramps });
+      return {
+        pan,
+        connect() {
+          return this;
+        },
+      };
+    }
+  }
+
+  class MockAudio {
+    src: string;
+    loop = false;
+    preload = "auto";
+    volume = 1;
+    paused = true;
+    playCalls = 0;
+    pauseCalls = 0;
+    private evts = new Map<string, Array<() => void>>();
+
+    constructor(src: string) {
+      this.src = src;
+      audioInstances.push(this);
+    }
+
+    addEventListener(type: string, cb: () => void) {
+      const arr = this.evts.get(type) ?? [];
+      arr.push(cb);
+      this.evts.set(type, arr);
+    }
+
+    play() {
+      this.playCalls += 1;
+      if (options?.autoplayRejects) {
+        return Promise.reject(new Error("Autoplay blocked"));
+      }
+      this.paused = false;
+      for (const cb of this.evts.get("play") ?? []) cb();
+      return Promise.resolve();
+    }
+
+    pause() {
+      this.pauseCalls += 1;
+      this.paused = true;
+      for (const cb of this.evts.get("pause") ?? []) cb();
+    }
+  }
+
+  const mockWindow = {
+    localStorage: {
+      getItem: (k: string) => (storage.has(k) ? storage.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        storage.set(k, v);
+      },
+    },
+    AudioContext: MockAudioContext,
+    addEventListener: (evt: string, fn: EventListener) => {
+      const set = listeners.get(evt) ?? new Set<EventListener>();
+      set.add(fn);
+      listeners.set(evt, set);
+    },
+    removeEventListener: (evt: string, fn: EventListener) => {
+      listeners.get(evt)?.delete(fn);
+    },
+    dispatchMockEvent: (evt: string, target?: { closest?: (sel: string) => unknown }) => {
+      for (const fn of [...(listeners.get(evt) ?? [])]) {
+        fn({ target } as unknown as Event);
+      }
+    },
+  };
+
+  (globalThis as Record<string, unknown>).window = mockWindow;
+  (globalThis as Record<string, unknown>).Audio = MockAudio;
+
+  return {
+    storage,
+    oscillators,
+    panners,
+    audioInstances,
+    mockWindow,
+    isCtxClosed: () => ctxClosed,
+    getResumeCalls: () => resumeCalls,
+  };
+}
+
+const originalWindow = (globalThis as Record<string, unknown>).window;
+const originalAudio = (globalThis as Record<string, unknown>).Audio;
+
+afterEach(() => {
+  if (originalWindow === undefined) {
+    delete (globalThis as Record<string, unknown>).window;
+  } else {
+    (globalThis as Record<string, unknown>).window = originalWindow;
+  }
+  if (originalAudio === undefined) {
+    delete (globalThis as Record<string, unknown>).Audio;
+  } else {
+    (globalThis as Record<string, unknown>).Audio = originalAudio;
+  }
+});
+
+describe("MetallicAudioService Web Audio synthesis & background loop lifecycle", () => {
+  it("loads persisted preferences, handles autoplay rejection + gesture unlock, and cleans up on destroy", async () => {
+    const env = installBrowserAudioMocks({
+      autoplayRejects: true,
+      stored: {
+        sakthai_bg_music_enabled_v1: "true",
+        sakthai_bg_music_volume_v1: "0.62",
+        sakthai_stage_sfx_enabled_v1: "true",
+      },
+    });
+
+    const svc = new MetallicAudioService();
+    assert.equal(svc.enabled(), true);
+    assert.equal(svc.ambientVolume(), 0.62);
+    assert.equal(svc.stageSfxEnabled(), true);
+
+    const teardown = svc.installGlobalButtonFeedback();
+    await new Promise((r) => setTimeout(r, 15));
+
+    // Autoplay rejected -> awaiting interaction with unlock listeners installed
+    assert.equal(svc.awaitingInteraction(), true);
+    assert.equal(svc.isPlaying(), false);
+    assert.equal(env.audioInstances.length, 1);
+
+    // Click on audio toggle button should be ignored by unlock listener
+    const beforeCalls = env.audioInstances[0].playCalls;
+    env.mockWindow.dispatchMockEvent("click", { closest: () => ({}) });
+    assert.equal(env.audioInstances[0].playCalls, beforeCalls);
+
+    // Click elsewhere retries play
+    env.mockWindow.dispatchMockEvent("pointerdown", { closest: () => null });
+    assert.equal(env.audioInstances[0].playCalls, beforeCalls + 1);
+
+    // Mute via volume=0 and re-enable via volume=0.5
+    svc.setAmbientVolume(0);
+    assert.equal(svc.enabled(), false);
+    assert.equal(svc.cycleAudioMuted(), true);
+    assert.equal(env.storage.get("sakthai_bg_music_enabled_v1"), "false");
+
+    svc.setAmbientVolume(0.5);
+    assert.equal(svc.enabled(), true);
+    assert.equal(svc.ambientVolume(), 0.5);
+
+    svc.toggleCycleAudioMute();
+    assert.equal(svc.enabled(), false);
+    svc.toggleAmbientSynth("trust");
+    assert.equal(svc.currentAmbientStage(), "trust");
+    assert.equal(svc.enabled(), true);
+
+    teardown();
+    svc.ngOnDestroy();
+    assert.equal(svc.isPlaying(), false);
+  });
+
+  it("synthesizes stereo-panned stage glides, metal overtones, Growth->Dream bloom, and throttled rotor detents", () => {
+    const env = installBrowserAudioMocks({ audioCtxState: "suspended" });
+    const svc = new MetallicAudioService();
+
+    // Forward transition Dream -> Hope: 1 glide oscillator + 4 metallic chime partials = 5 oscillators
+    svc.playStageTransition("dream", "hope");
+    assert.equal(env.getResumeCalls(), 1);
+    assert.equal(env.oscillators.length, 5);
+    // Stereo panner sweeps from Center (0) to Right (0.32)
+    assert.equal(env.panners[0].panSets[0].value, 0);
+    assert.ok(env.panners[0].panRamps[0].value > 0);
+
+    // Cycle-completion transition Growth -> Dream adds 4-note ascending arpeggio bloom (1 glide + 4 chime + 4 bloom = 9)
+    const beforeBloom = env.oscillators.length;
+    svc.playStageTransition("growth", "dream", { subtle: true });
+    assert.equal(env.oscillators.length - beforeBloom, 9);
+
+    // Same-stage transition skips glide (4 chime partials only)
+    const beforeSame = env.oscillators.length;
+    svc.playStageTransition("trust", "trust");
+    assert.equal(env.oscillators.length - beforeSame, 4);
+
+    // Rotor detent fires once and throttles immediate burst calls within 32ms
+    const beforeDetent = env.oscillators.length;
+    svc.playRotorDetent(360, 0.25);
+    svc.playRotorDetent(360, 0.25);
+    assert.equal(env.oscillators.length - beforeDetent, 1);
+
+    // Turning Stage SFX off persists and silences chimes & detents
+    assert.equal(svc.toggleStageSfx(), false);
+    assert.equal(env.storage.get("sakthai_stage_sfx_enabled_v1"), "false");
+    const countWhileOff = env.oscillators.length;
+    svc.playStageTransition("hope", "care");
+    svc.playStageChime("joy");
+    assert.equal(env.oscillators.length, countWhileOff);
+
+    // Turning Stage SFX back on triggers a preview chime immediately
+    assert.equal(svc.toggleStageSfx(), true);
+    assert.equal(env.oscillators.length - countWhileOff, 4);
+
+    svc.ngOnDestroy();
+    assert.equal(env.isCtxClosed(), true);
+  });
+});
