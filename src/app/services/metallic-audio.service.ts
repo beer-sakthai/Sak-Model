@@ -168,10 +168,11 @@ export class MetallicAudioService implements OnDestroy {
       return null;
     }
     if (!this.bgAudio) {
-      const audio = new Audio(resolveAssetUrl(BACKGROUND_MUSIC_SRC));
+      const audio = new Audio();
+      audio.preload = "none";
       audio.loop = true;
-      audio.preload = "auto";
       audio.volume = clampAmbientVolume(this.ambientVolume());
+      audio.src = resolveAssetUrl(BACKGROUND_MUSIC_SRC);
       audio.addEventListener("play", () => {
         this.isPlaying.set(true);
         this.ambientActive.set(true);
@@ -299,12 +300,21 @@ export class MetallicAudioService implements OnDestroy {
   }
 
   /**
-   * Initializes the background loop track on app startup and arms automatic
-   * first-gesture unlock if the browser blocks initial autoplay.
+   * Arms lazy first-gesture unlock on initial browser load so the background
+   * MP3 is never eagerly downloaded before user interaction.
    */
   installGlobalButtonFeedback(): () => void {
     if (this.enabled() && this.ambientVolume() > 0) {
-      this.attemptPlay();
+      const userActivation =
+        typeof navigator !== "undefined"
+          ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation
+          : undefined;
+      if (userActivation && userActivation.hasBeenActive === false) {
+        this.awaitingInteraction.set(true);
+        this.installUnlockListeners();
+      } else {
+        this.attemptPlay();
+      }
     }
     return () => {
       this.removeUnlockListeners();

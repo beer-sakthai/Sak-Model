@@ -31,6 +31,7 @@ function installBrowserAudioMocks(options?: {
   const audioInstances: Array<{
     src: string;
     loop: boolean;
+    preload: string;
     volume: number;
     paused: boolean;
     playCalls: number;
@@ -579,5 +580,44 @@ describe("MetallicAudioService Web Audio synthesis & background loop lifecycle",
     }
     // Explicitly guard the Hope silver metal alignment
     assert.equal(STAGE_METAL_MAP[1], "silver");
+  });
+
+  it("defers background MP3 instantiation before user activation and configures preload='none'", async () => {
+    const env = installBrowserAudioMocks();
+    const originalNavDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+
+    Object.defineProperty(globalThis, "navigator", {
+      value: { userActivation: { hasBeenActive: false } },
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const svc = new MetallicAudioService();
+      const teardown = svc.installGlobalButtonFeedback();
+
+      // No Audio element or eager MP3 download on initial render before interaction
+      assert.equal(env.audioInstances.length, 0);
+      assert.equal(svc.awaitingInteraction(), true);
+      assert.equal(svc.isPlaying(), false);
+
+      // First user interaction lazily creates the element with preload="none" and plays
+      env.mockWindow.dispatchMockEvent("pointerdown", { closest: () => null });
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.equal(env.audioInstances.length, 1);
+      assert.equal(env.audioInstances[0].preload, "none");
+      assert.match(env.audioInstances[0].src, /claiming-the-crown_bfe22c05\.mp3$/);
+      assert.equal(svc.isPlaying(), true);
+
+      teardown();
+      svc.ngOnDestroy();
+    } finally {
+      if (originalNavDescriptor) {
+        Object.defineProperty(globalThis, "navigator", originalNavDescriptor);
+      } else {
+        delete (globalThis as Record<string, unknown>).navigator;
+      }
+    }
   });
 });

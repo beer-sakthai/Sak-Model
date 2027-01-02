@@ -13,6 +13,7 @@ export interface SakthaiModelSpec {
   recommended: boolean;
   downloadUrl: string;
   repoUrl: string;
+  sha256?: string;
 }
 
 /**

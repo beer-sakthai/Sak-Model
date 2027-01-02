@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
@@ -448,6 +449,92 @@ describe("Local SakThai GGUF runtime lifecycle & download manager", () => {
     await waitFor(() => state.status === "error");
     assert.match(state.error ?? "", /Simulated TCP stream reset|aborted/i);
     assert.equal(fs.existsSync(partPath), false);
+  });
+
+  it("verifies streaming SHA-256 digest (case-insensitive) when spec.sha256 is configured", async () => {
+    const targetSpec = SAKTHAI_MODEL_CATALOG[0];
+    const originalSha256 = targetSpec.sha256;
+    const chunkA = new Uint8Array(32 * 1024).fill(0x53);
+    const chunkB = new Uint8Array(32 * 1024).fill(0x4b);
+    const expectedHexUpper = createHash("sha256")
+      .update(chunkA)
+      .update(chunkB)
+      .digest("hex")
+      .toUpperCase();
+
+    targetSpec.sha256 = expectedHexUpper;
+    try {
+      globalThis.fetch = (async () => {
+        const chunks = [chunkA, chunkB];
+        let idx = 0;
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (idx < chunks.length) {
+              controller.enqueue(chunks[idx++]);
+            } else {
+              controller.close();
+            }
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { "content-length": String(chunkA.length + chunkB.length) },
+        });
+      }) as typeof fetch;
+
+      const state = await startSakthaiModelDownload(targetSpec.id);
+      await waitFor(() => state.status === "completed");
+
+      const destPath = getModelFilePath(targetSpec);
+      assert.equal(fs.existsSync(destPath), true);
+      assert.equal(fs.existsSync(`${destPath}.part`), false);
+      assert.equal(fs.statSync(destPath).size, chunkA.length + chunkB.length);
+    } finally {
+      if (originalSha256 === undefined) {
+        delete targetSpec.sha256;
+      } else {
+        targetSpec.sha256 = originalSha256;
+      }
+    }
+  });
+
+  it("rejects tampered GGUF download on SHA-256 mismatch, deletes .part, and never creates .gguf", async () => {
+    const targetSpec = SAKTHAI_MODEL_CATALOG[0];
+    const originalSha256 = targetSpec.sha256;
+    const tamperedPayload = new Uint8Array(48 * 1024).fill(0xde);
+    const expectedDifferentDigest = createHash("sha256")
+      .update(new Uint8Array(48 * 1024).fill(0xaa))
+      .digest("hex");
+
+    targetSpec.sha256 = expectedDifferentDigest;
+    try {
+      globalThis.fetch = (async () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(tamperedPayload);
+            controller.close();
+          },
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: { "content-length": String(tamperedPayload.length) },
+        });
+      }) as typeof fetch;
+
+      const state = await startSakthaiModelDownload(targetSpec.id);
+      await waitFor(() => state.status === "error");
+
+      const destPath = getModelFilePath(targetSpec);
+      assert.match(state.error ?? "", /SHA-256 integrity mismatch/i);
+      assert.equal(fs.existsSync(`${destPath}.part`), false);
+      assert.equal(fs.existsSync(destPath), false);
+    } finally {
+      if (originalSha256 === undefined) {
+        delete targetSpec.sha256;
+      } else {
+        targetSpec.sha256 = originalSha256;
+      }
+    }
   });
 });
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
@@ -256,9 +257,11 @@ export async function startSakthaiModelDownload(modelId: string): Promise<Downlo
 
       const fileStream = fs.createWriteStream(partPath);
       const nodeStream = Readable.fromWeb(res.body as unknown as Parameters<typeof Readable.fromWeb>[0]);
+      const hasher = createHash("sha256");
 
       await new Promise<void>((resolve, reject) => {
         nodeStream.on("data", (chunk: Buffer) => {
+          hasher.update(chunk);
           state.downloadedBytes += chunk.length;
           const elapsedSec = Math.max(0.2, (Date.now() - startedMs) / 1000);
           state.speedMbps = Number(((state.downloadedBytes / (1024 * 1024)) / elapsedSec).toFixed(2));
@@ -279,6 +282,17 @@ export async function startSakthaiModelDownload(modelId: string): Promise<Downlo
         fileStream.on("finish", () => resolve());
         nodeStream.pipe(fileStream);
       });
+
+      const expectedSha256 = spec.sha256?.trim().toLowerCase();
+      if (expectedSha256) {
+        const computedSha256 = hasher.digest("hex").toLowerCase();
+        if (computedSha256 !== expectedSha256) {
+          await fsp.rm(partPath, { force: true }).catch(() => undefined);
+          throw new Error(
+            `SHA-256 integrity mismatch for ${spec.fileName}: expected ${expectedSha256}, got ${computedSha256}.`
+          );
+        }
+      }
 
       await fsp.rename(partPath, destPath);
       state.percent = 100;

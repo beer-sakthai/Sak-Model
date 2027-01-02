@@ -14,8 +14,8 @@
   <img src="https://img.shields.io/badge/Theme-Gold%20%C2%B7%20Copper%20%C2%B7%20Silver%20%C2%B7%20Black-B87333?style=for-the-badge&labelColor=0B0B0D" alt="Unified Metallic Theme" />
   <img src="https://img.shields.io/badge/Frontend-Angular%2022%20%2B%20Tailwind%20v4-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="Angular 22" />
   <img src="https://img.shields.io/badge/Backend-Express%20%2B%20node--llama--cpp-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="Express and node-llama-cpp" />
-  <img src="https://img.shields.io/badge/Tests-54%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="54 Tests Passing" />
-  <img src="https://img.shields.io/badge/Coverage-80.6%25%20Lines%20%C2%B7%2088.4%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
+  <img src="https://img.shields.io/badge/Tests-160%20Passing%20%2B%20Fuzzing-B87333?style=for-the-badge&labelColor=0B0B0D" alt="160 Tests Passing" />
+  <img src="https://img.shields.io/badge/Coverage-94.5%25%20Lines%20%C2%B7%2095.9%25%20Funcs-D4AF37?style=for-the-badge&labelColor=0B0B0D" alt="V8 Test Coverage" />
   <img src="https://img.shields.io/badge/License-MIT-C0C2C9?style=for-the-badge&labelColor=0B0B0D" alt="MIT License" />
 </p>
 
@@ -34,7 +34,7 @@
 | 📐 **GGUF Size Evaluation Matrix** | 🟢 Live | `██████████ 100%` | Sortable `0.5B / 1.5B / 3.0B` speed vs. accuracy matrix with live run overlay & CSV export |
 | 🖥️ **SSE Terminal & Regression Diffing** | 🟢 Live | `██████████ 100%` | Real-time agent logs + automated pass-fail regression diff between saved runs (`.diff` export) |
 | 🔔 **Ambient Harmonic Synth & Cycle Audio Controls** | 🟢 Live | `██████████ 100%` | 4-voice morphing D-major ambient pad, stereo directional stage transitions, dedicated Mute/Unmute & Volume slider |
-| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 54 automated tests, V8 coverage, `fast-check` fuzzing, SHA-pinned CI, CodeQL, SBOM & Scorecard |
+| 🛡️ **Security, Fuzzing & Supply-Chain CI** | 🟢 Verified | `██████████ 100%` | 160 automated tests (+ 38 Playwright E2E), V8 coverage, `fast-check` fuzzing, streaming SHA-256 GGUF verification, SHA-pinned CI, CodeQL, SBOM & Scorecard |
 
 ---
 
@@ -238,7 +238,7 @@ Open **`http://localhost:3000`**:
 # TypeScript typecheck
 npm run lint
 
-# Run all 54 unit, Sak Cycle, ambient synth, journal, API route, security & fast-check fuzz tests
+# Run all 160 unit, Sak Cycle, ambient synth, journal, runtime, API route, security & fast-check fuzz tests
 npm test
 
 # Run full test suite with Node.js 22 V8 line/branch/function coverage report
@@ -255,15 +255,24 @@ npm run audit:security
 
 | Module / Suite | Line % | Func % | Verified Scope |
 | :--- | :---: | :---: | :--- |
-| `src/app/utils/formatters.ts` | `100.0%` | `100.0%` | Compact metrics, ISO dates, parameter/byte/context formatting |
-| `src/app/utils/sak-journal.ts` | `88.2%` | `100.0%` | Sak Family companions, legacy migration, emotional balance radar, streaks & MD export |
-| `src/app/utils/sak-cycle.ts` | `87.4%` | `100.0%` | 6-stage orbital geometry, Bezier arcs, shortest-path rotation & transitions |
-| `server/pipelines/hubSource.ts` | `86.0%` | `84.6%` | Mocked HF profile/README/spec normalization, cache & stale fallback |
-| `server/pipelines/sakthaiCatalog.ts` | `84.5%` | `100.0%` | Verified `Nanthasit/sakthai-*` allowlist & GGUF filename enforcement |
-| `src/app/utils/sak-ambient-synth.ts` | `83.3%` | `100.0%` | 6-stage D-major modal voicings, directional transition planner, mute & volume curves |
-| `server.ts` | `82.6%` | `79.4%` | Express v2/v1 routes, headers, prototype-pollution guard, SSE & 429 limits |
-| `server/pipelines/sakthaiTasks.ts` | `63.5%` | `85.1%` | Bilingual semantic search, cohort/head-to-head & 6-stage Agent Bench |
-| **Overall Suite (9 Suites · 54 Tests)** | **`80.6%`** | **`88.4%`** | **100% passing (0 failed) including `fast-check` property-based fuzzing** |
+| `server/pipelines/sakthaiTasks.ts` | `100.00%` | `100.00%` | Bilingual semantic search, cohort/head-to-head, 6-stage Agent Bench & Studio Tools |
+| `src/app/utils/formatters.ts` | `100.00%` | `100.00%` | Compact metrics, ISO dates, parameter/byte/context formatting |
+| `src/app/utils/cycle-particles.ts` | `99.47%` | `100.00%` | Metallic particle burst emission, kinematics & decay |
+| `src/app/services/studio-api.service.ts` | `99.35%` | `100.00%` | Angular signal store for runtime status, downloads, benchmarks & tools |
+| `src/app/utils/markdown.pipe.ts` | `97.30%` | `100.00%` | Sanitized Markdown rendering via `marked` + `DOMPurify` |
+| `server.ts` | `96.80%` | `96.83%` | Express v2/v1 routes, headers, prototype-pollution guard, SSE & 429 limits |
+| `server/pipelines/sakthaiRuntime.ts` | `96.78%` | `86.49%` | Local `node-llama-cpp` queue, streaming SHA-256 GGUF downloads & abort safety |
+| `src/app/utils/terminal-typewriter.ts` | `95.66%` | `100.00%` | Live SSE terminal typewriter cadence, instant mode & stream status badges |
+| `src/services/studioApi.ts` | `94.44%` | `96.00%` | Typed v2 REST + SSE streaming client & error normalization |
+| `src/app/services/metallic-audio.service.ts` | `94.18%` | `97.73%` | Lazy `preload="none"` MP3 loop, Web Audio stage chimes, stereo glides & detents |
+| `src/app/utils/sak-journal.ts` | `89.39%` | `100.00%` | Sak Family companions, legacy migration, emotional balance radar, streaks & MD export |
+| `src/app/utils/sak-cycle.ts` | `87.34%` | `100.00%` | 6-stage orbital geometry, Bezier arcs, shortest-path rotation & transitions |
+| `server/pipelines/hubSource.ts` | `86.81%` | `84.62%` | Mocked HF profile/README/spec normalization, cache & stale fallback |
+| `src/app/utils/dial-spring.ts` | `85.47%` | `100.00%` | Horological spring-physics dial rotor & reduced-motion snap |
+| `server/pipelines/sakthaiCatalog.ts` | `83.97%` | `100.00%` | Verified `Nanthasit/sakthai-*` allowlist, optional `sha256` & GGUF filename enforcement |
+| `src/app/utils/sak-ambient-synth.ts` | `83.33%` | `100.00%` | 6-stage D-major modal voicings, directional transition planner, mute & volume curves |
+| Sak Cycle Stage Engines (`dream`..`growth`) | `80.97%–88.67%` | `100.00%` | Blueprints, latent SLERP/LERP, Hope pipelines, Care alignment, Joy RL, Trust SHA-256 & Growth |
+| **Overall Suite (27 Suites · 160 Tests)** | **`94.46%`** | **`95.93%`** | **100% passing (0 failed) including `fast-check` fuzzing + 38 Playwright E2E specs** |
 
 ---
 
@@ -271,10 +280,10 @@ npm run audit:security
 
 - **Zero Secrets / Zero Cloud Keys**: Enforced by automated repository tests scanning `src/`, `server/`, `server.ts`, and `package.json`.
 - **Layered Express Rate Limiting & Hardened Headers**: `express-rate-limit` protects API endpoints, heavy download/inference streams, and production `sendFile` routes; responses enforce `nosniff`, `Permissions-Policy`, `Cross-Origin-Resource-Policy`, strict API `Content-Security-Policy`, `Cache-Control: no-store`, and recursive JSON prototype-pollution sanitization.
-- **Strict Path Confinement & Allowlist**: GGUF paths enforce trailing `path.sep` boundary verification and only accept models in the official `Nanthasit/sakthai-*` catalog.
+- **Strict Path Confinement, Allowlist & Streaming SHA-256 GGUF Integrity Verification**: GGUF paths enforce trailing `path.sep` boundary verification and only accept models in the official `Nanthasit/sakthai-*` catalog (`server/pipelines/sakthaiCatalog.ts`). Each `SakthaiModelSpec` supports an optional `sha256` digest; during download (`server/pipelines/sakthaiRuntime.ts`), incoming bytes are hashed incrementally via `node:crypto` `createHash("sha256")` while streaming to `.part` and verified (case-insensitively) before the atomic `.part` → `.gguf` rename. On any digest mismatch, `.part` is deleted immediately and the download fails with an integrity mismatch error so tampered weights are never promoted to `.gguf`.
 - **Automated Fuzzing & CI**:
   - `tests/fuzz-security.test.ts` runs `fast-check` property-based fuzzing across allowlist guards, error redaction, bilingual search, and malformed `<tool_call>` payloads.
-  - `.github/workflows/ci-quality-security.yml`, `codeql.yml`, `scorecard.yml`, and `security-policy-sbom.yml` enforce full commit-SHA pinning, `permissions: {}`, `harden-runner`, `npm ci`, CycloneDX SBOM generation, TruffleHog, Trivy SARIF, CodeQL SAST, and OpenSSF Scorecard.
+  - `.github/workflows/ci-quality-security.yml`, `deploy-github-pages.yml`, `codeql.yml`, `scorecard.yml`, and `security-policy-sbom.yml` enforce full commit-SHA pinning, `permissions: {}`, `persist-credentials: false`, `harden-runner`, `npm ci` with npm caching, CycloneDX SBOM generation, TruffleHog, Trivy SARIF, CodeQL SAST, and OpenSSF Scorecard.
 - See [`SECURITY.md`](./SECURITY.md) for responsible disclosure contact and timelines.
 
 ---
@@ -308,15 +317,26 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │   │   ├── model_benchmark_report.yml  # SakThai GGUF speed/VRAM & regression diff report
 │   │   └── documentation.yml           # Docs, Mermaid & localization improvement form
 │   └── workflows/
-│       ├── ci-quality-security.yml     # Pinned npm ci, lint, test, fuzz, build, TruffleHog, Trivy
+│       ├── ci-quality-security.yml     # Pinned npm ci, lint, test, fuzz, E2E, build, TruffleHog, Trivy
 │       ├── codeql.yml                  # CodeQL JS/TS SAST (security-extended)
+│       ├── deploy-github-pages.yml     # Hardened static GitHub Pages build & asset integrity gate
 │       ├── scorecard.yml               # OpenSSF Scorecard supply-chain analysis
 │       └── security-policy-sbom.yml    # SHA-pinning policy gate & CycloneDX SBOM generator
+├── e2e/
+│   ├── arena-and-benchmark.spec.ts     # Dual GGUF Arena, Size Matrix & cohort/head-to-head E2E
+│   ├── fixtures.ts                     # Deterministic Hugging Face API stubs & tour helpers
+│   ├── live-terminal-prompt.spec.ts    # Chat SSE streaming, tool-call parsing & terminal E2E
+│   ├── model-cards.spec.ts             # Repository filters, semantic search & README drawer E2E
+│   ├── model-engine.spec.ts            # Hardware fit advisor, download/load/delete lifecycle E2E
+│   ├── sak-cycle.spec.ts               # 6-stage orbital visualizer, stage panels/modals & SFX E2E
+│   ├── smoke.spec.ts                   # Navigation, SSE benchmark, journal reload & audio smoke E2E
+│   ├── studio-tools.spec.ts            # Rubric Judge, Deep Reasoner, Doc Analyzer & SVG Studio E2E
+│   └── tour-journal-a11y.spec.ts       # Welcome tour, JSON backup/restore & keyboard/mobile a11y E2E
 ├── server/
 │   └── pipelines/
 │       ├── hubSource.ts                # Cached Hugging Face Hub v2 client & normalizer
-│       ├── sakthaiCatalog.ts           # Verified Nanthasit/sakthai-* GGUF allowlist
-│       ├── sakthaiRuntime.ts           # node-llama-cpp engine, atomic downloader & queue
+│       ├── sakthaiCatalog.ts           # Verified Nanthasit/sakthai-* GGUF allowlist (+ optional sha256)
+│       ├── sakthaiRuntime.ts           # node-llama-cpp engine, streaming SHA-256 downloader & queue
 │       └── sakthaiTasks.ts             # Local SakThai inference, SSE logger & evaluators
 ├── src/
 │   ├── assets/images/                  # Generated obsidian metallic studio visuals
@@ -326,19 +346,37 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │       ├── app.component.ts            # 3-zone header, tour trigger, metallic audio toggle
 │       ├── services/
 │       │   ├── studio-api.service.ts     # Angular signal store for runtime & API calls
-│       │   └── metallic-audio.service.ts # Web Audio API synthesized metallic feedback engine
+│       │   └── metallic-audio.service.ts # Lazy background loop & Web Audio harmonic synth engine
 │       ├── utils/
+│       │   ├── asset-url.ts              # Base-path-aware asset URL resolver for Pages/local hosting
+│       │   ├── care-alignment.ts         # Care stage alignment, safety fine-tuning & bias metrics
+│       │   ├── cycle-particles.ts        # Metallic particle burst emitter for orbital transitions
+│       │   ├── dial-spring.ts            # Spring-physics dial rotor & reduced-motion kinematics
+│       │   ├── dream-blueprint.ts        # Dream stage GGUF quantization & speculative blueprints
+│       │   ├── dream-latent-space.ts     # Dream stage latent seed explorer & SLERP/LERP blending
 │       │   ├── formatters.ts             # Compact telemetry, parameter & date formatters
+│       │   ├── growth-evolution.ts       # Growth stage autonomous skill acquisition & self-play
+│       │   ├── hope-pipeline.ts          # Hope stage zero-shot pipelines & latency benchmarks
+│       │   ├── joy-creative-rl.ts        # Joy stage creative RL policies & expressive personas
+│       │   ├── markdown.pipe.ts          # DOMPurify-sanitized Markdown pipe
 │       │   ├── sak-ambient-synth.ts      # 6-stage D-major modal voicings, mute & volume curves
 │       │   ├── sak-cycle.ts              # 6-stage orbital geometry, Bezier arcs & state machine
-│       │   └── sak-journal.ts            # Sak Family emotional journal analytics & MD exporter
+│       │   ├── sak-journal.ts            # Sak Family emotional journal analytics & MD exporter
+│       │   ├── terminal-typewriter.ts    # Live SSE terminal typewriter buffer & status engine
+│       │   └── trust-provenance.ts       # Trust stage FIPS 180-4 SHA-256 & tamper verification
 │       └── components/
 │           ├── welcome-tour-modal.component.ts     # First-visit tour, instant sim & GGUF pull
 │           ├── sakthai-chat.component.ts           # Streaming chat, Dual Arena & Journal tabs
 │           ├── sakthai-arena.component.ts          # Side-by-side GGUF speed & VRAM comparator
 │           ├── sak-cycle-journal.component.ts      # Sak Family emotional journal & story reader
 │           ├── sak-cycle-visualizer.component.ts   # Animated 6-stage Orbital & Timeline visualizer
-│           ├── sak-cycle-flow.component.ts         # Compatibility wrapper for Sak Cycle visualizer
+│           ├── dream-blueprint-modal.component.ts  # Dream stage vision metrics & GGUF blueprint modal
+│           ├── dream-latent-panel.component.ts     # Dream stage latent seed & SLERP/LERP panel
+│           ├── hope-pipeline-panel.component.ts    # Hope stage zero-shot inference & latency panel
+│           ├── care-alignment-panel.component.ts   # Care stage alignment, safety & bias metrics panel
+│           ├── joy-rl-modal.component.ts           # Joy stage creative RL & persona weights modal
+│           ├── trust-provenance-panel.component.ts # Trust stage cryptographic hash & provenance panel
+│           ├── growth-evolution-panel.component.ts # Growth stage autonomous skill & self-play panel
 │           ├── sakthai-size-matrix.component.ts    # Sortable GGUF size vs. speed & accuracy matrix
 │           ├── sakthai-engine.component.ts         # Local GGUF download & Host RAM Fit Advisor
 │           ├── house-of-sak-workbench.component.ts # 6-agent benchmark, Sak Cycle strip & frontier
@@ -352,16 +390,35 @@ We welcome contributions aligned with the local-first, zero-API-key mission of S
 │           └── layer-studio.component.ts           # Local SakThai editable layered SVG studio
 ├── public/
 │   └── assets/aistudio/
-│       └── STORY_885f1e8d.md           # The Story of SakThai and the Sak Family
+│       ├── claiming-the-crown_bfe22c05.mp3 # Lazy-loaded single-track studio background loop
+│       └── STORY_885f1e8d.md               # The Story of SakThai and the Sak Family
 ├── tests/
-│   ├── api-routes-coverage.test.ts     # End-to-end Express v2/v1 route & input-type safety tests
-│   ├── formatters.test.ts              # Unit tests for UI/telemetry formatters
-│   ├── fuzz-security.test.ts           # fast-check property-based security fuzz suite
-│   ├── hub-and-pipelines.test.ts       # Deterministic HF Hub, catalog, runtime & scoring tests
-│   ├── sak-ambient-synth.test.ts       # Unit tests for ambient synth voicings, mute & volume
-│   ├── sak-cycle.test.ts               # Unit tests for 6-stage orbital geometry & companions
-│   ├── sak-journal.test.ts             # Unit tests for emotional journal analytics & MD export
-│   └── server-security.test.ts         # API security, headers, governance & zero-key tests
+│   ├── api-routes-coverage.test.ts         # End-to-end Express v2/v1 route & input-type safety tests
+│   ├── asset-url.test.ts                   # Unit tests for base-path-aware asset URL resolution
+│   ├── care-alignment.test.ts              # Unit tests for Care alignment & safety fine-tuning
+│   ├── cycle-particles.test.ts             # Unit tests for orbital metallic particle bursts
+│   ├── dial-spring.test.ts                 # Unit tests for spring-physics dial rotor kinematics
+│   ├── dream-blueprint.test.ts             # Unit tests for Dream speculative GGUF blueprints
+│   ├── dream-latent-space.test.ts          # Unit tests for Dream latent space SLERP/LERP blending
+│   ├── formatters.test.ts                  # Unit tests for UI/telemetry formatters
+│   ├── fuzz-security.test.ts               # fast-check property-based security fuzz suite
+│   ├── growth-evolution.test.ts            # Unit tests for Growth autonomous skill acquisition
+│   ├── hope-pipeline.test.ts               # Unit tests for Hope zero-shot inference pipelines
+│   ├── hub-and-pipelines.test.ts           # Deterministic HF Hub, catalog, runtime & scoring tests
+│   ├── joy-creative-rl.test.ts             # Unit tests for Joy creative RL & persona policies
+│   ├── markdown-and-sanitization.test.ts   # Unit tests for DOMPurify-sanitized Markdown pipe
+│   ├── metallic-audio.test.ts              # Unit tests for lazy audio, Web Audio synth & SFX
+│   ├── sak-ambient-synth.test.ts           # Unit tests for ambient synth voicings, mute & volume
+│   ├── sak-cycle.test.ts                   # Unit tests for 6-stage orbital geometry & companions
+│   ├── sak-journal.test.ts                 # Unit tests for emotional journal analytics & MD export
+│   ├── sakthai-runtime.test.ts             # Unit tests for local runtime, queue & SHA-256 download checks
+│   ├── sakthai-tasks-pipelines.test.ts     # Unit tests for local inference, bench & Studio Tools
+│   ├── server-branches-and-services.test.ts # Server edge branches & audio/API service integration tests
+│   ├── server-security.test.ts             # API security, headers, governance & zero-key tests
+│   ├── studio-api-client.test.ts           # Unit tests for typed v2 REST + SSE client
+│   ├── studio-api-service.test.ts          # Unit tests for Angular StudioApiService signal store
+│   ├── terminal-typewriter.test.ts         # Unit tests for SSE terminal typewriter & status engine
+│   └── trust-provenance.test.ts            # Unit tests for Trust FIPS 180-4 SHA-256 provenance
 ├── server.ts                           # Hardened Express full-stack server
 ├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 (House of Sak)
 ├── CONTRIBUTING.md                     # Contributor & security engineering guide
