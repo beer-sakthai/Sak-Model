@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
+  assertValidHubAuthor,
+  assertValidHubRepoId,
+  buildTrustedHuggingFaceUrl,
   clearHubCaches,
   fetchHubProfileV2,
   fetchHubReadmeV2,
@@ -21,6 +24,7 @@ import {
 } from "../server/pipelines/sakthaiRuntime.ts";
 import {
   evaluateBenchmarkCohortPipeline,
+  evaluateDecisionRubricPipeline,
   evaluateHeadToHeadPipeline,
   formatApiError,
   runHouseOfSakAgentBenchmarkPipeline,
@@ -282,6 +286,76 @@ describe("Hugging Face Hub source pipeline (deterministic mocked fetch)", () => 
     assert.equal(cachedPartial.data.models[0].id, "Nanthasit/partial-card-model");
     assert.equal(compareFetchCount, callsAfterFirst);
   });
+
+  it("rejects SSRF and path-traversal authors, repo IDs, and URLs with HTTP 400 before calling fetch", async () => {
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response("Should never be reached", { status: 200 });
+    }) as typeof fetch;
+
+    const maliciousAuthors = [
+      "../evil",
+      "evil.com/x",
+      "@attacker",
+      "user?foo=bar",
+      "user#fragment",
+      "a..b",
+      "",
+      "   ",
+    ];
+    for (const badAuthor of maliciousAuthors) {
+      assert.throws(
+        () => assertValidHubAuthor(badAuthor),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+      await assert.rejects(
+        () => fetchHubProfileV2(badAuthor, true),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+    }
+
+    const maliciousRepoIds = [
+      "../evil",
+      "https://evil.com/x",
+      "evil.com/x/y",
+      "owner/repo?foo=bar",
+      "@attacker/repo",
+      "owner/..",
+      "./repo",
+      "owner/a..b",
+      "only-one-segment",
+    ];
+    for (const badId of maliciousRepoIds) {
+      assert.throws(
+        () => assertValidHubRepoId(badId),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+      await assert.rejects(
+        () => fetchHubReadmeV2("model", badId),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+      await assert.rejects(
+        () => fetchModelComparisonsV2([{ id: badId, group: "sakthai" }]),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+    }
+
+    for (const badPath of [
+      "https://evil.com/api",
+      "//evil.com/api",
+      "/owner/%2e%2e/secret",
+      "/owner/..%5csecret",
+      "/owner/../other",
+    ]) {
+      assert.throws(
+        () => buildTrustedHuggingFaceUrl(badPath),
+        (err: Error & { status?: number }) => err.status === 400
+      );
+    }
+
+    assert.equal(fetchCalls, 0);
+  });
 });
 
 describe("SakThai catalog, runtime guards, and deterministic evaluation pipelines", () => {
@@ -452,5 +526,65 @@ describe("SakThai catalog, runtime guards, and deterministic evaluation pipeline
     const errGh = formatApiError(`503 upstream ${syntheticGh} failed`);
     assert.equal(errGh.status, 503);
     assert.match(errGh.message, /\[REDACTED_TOKEN\]/);
+  });
+
+  it("ignores __proto__, constructor, and prototype keys cleanly in evaluateDecisionRubricPipeline", async () => {
+    const rawQuestions = JSON.parse(
+      JSON.stringify({
+        safeCheck: { type: "noul", instructions: "Is it safe?" },
+        safeChoice: {
+          type: "choice",
+          instructions: "Pick tier",
+          criteria: {
+            __proto__: "pollute",
+            constructor: "pollute",
+            prototype: "pollute",
+            gold: "Primary tier",
+            silver: "Secondary tier",
+          },
+        },
+      })
+    ) as Record<string, unknown>;
+    Object.defineProperty(rawQuestions, "__proto__", {
+      value: { type: "noul", instructions: "Injected proto" },
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(rawQuestions, "constructor", {
+      value: { type: "score", instructions: "Injected constructor" },
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(rawQuestions, "prototype", {
+      value: { type: "choice", instructions: "Injected prototype" },
+      enumerable: true,
+      configurable: true,
+    });
+
+    const result = await evaluateDecisionRubricPipeline({
+      inputText: 'SakThai {"name":"schedule_checkin"}',
+      questions: rawQuestions,
+      generateFn: async () => ({
+        modelId: "sakthai-0.5b-v9-q4",
+        modelName: "SakThai 0.5B Mock",
+        repoId: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+        text: '```json\n{"safeCheck":{"value":true,"confidence":0.91},"safeChoice":{"choice":"gold","confidence":0.88},"__proto__":{"value":true},"constructor":{"score":4}}\n```',
+        latencyMs: 12,
+        tokensGenerated: 24,
+        tokensPerSec: 120,
+      }),
+    });
+
+    assert.equal(Object.prototype.hasOwnProperty.call(result.answers, "__proto__"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(result.answers, "constructor"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(result.answers, "prototype"), false);
+    assert.equal(Object.prototype.hasOwnProperty.call(result.answers, "safeCheck"), true);
+    const choiceAnswer = result.answers.safeChoice as {
+      choice: string;
+      probabilities: Record<string, number>;
+    };
+    assert.equal(choiceAnswer.choice, "gold");
+    assert.deepEqual(Object.keys(choiceAnswer.probabilities).sort(), ["gold", "silver"]);
+    assert.equal(({} as Record<string, unknown>).polluted, undefined);
   });
 });

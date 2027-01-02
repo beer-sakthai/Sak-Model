@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as fc from "fast-check";
 import {
+  assertValidHubAuthor,
+  assertValidHubRepoId,
+  buildTrustedHuggingFaceUrl,
+} from "../server/pipelines/hubSource.ts";
+import {
   assertOfficialSakthaiModel,
   SAKTHAI_MODEL_CATALOG,
 } from "../server/pipelines/sakthaiCatalog.ts";
@@ -93,6 +98,52 @@ describe("Property-based security fuzzing (fast-check)", () => {
         }
       ),
       { numRuns: 80 }
+    );
+  });
+
+  it("scores pathological repeated <tool_call> and code-fence payloads in linear time without ReDoS", async () => {
+    const repeatedOpenTags = "<tool_call>".repeat(5_000) + '{"name":"schedule_checkin"}';
+    const paddedFence = "```json" + " ".repeat(20_000) + '{"name":"create_vision_milestone"}' + " ".repeat(20_000) + "```";
+
+    const start = performance.now();
+    const res = await evaluateHeadToHeadPipeline({
+      prompt: "Run resilience check",
+      sakthaiOutput: repeatedOpenTags,
+      baselineOutput: paddedFence,
+    });
+    const elapsedMs = performance.now() - start;
+
+    assert.ok(elapsedMs < 250, `Expected linear-time scoring (<250ms), took ${elapsedMs.toFixed(1)}ms`);
+    assert.ok(res.sakthai.composite >= 0 && res.sakthai.composite <= 100);
+    assert.ok(res.baseline.validJsonProb >= 88);
+  });
+
+  it("fuzzes assertValidHubAuthor and assertValidHubRepoId to guarantee strict https://huggingface.co confinement", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 140 }), (candidate) => {
+        try {
+          const author = assertValidHubAuthor(candidate);
+          const url = buildTrustedHuggingFaceUrl(`/api/users/${encodeURIComponent(author)}/overview`);
+          assert.equal(url.origin, "https://huggingface.co");
+          assert.equal(url.hostname, "huggingface.co");
+          assert.equal(url.pathname.includes(".."), false);
+        } catch (err) {
+          assert.equal((err as { status?: number }).status, 400);
+        }
+
+        try {
+          const { owner, repo } = assertValidHubRepoId(candidate);
+          const url = buildTrustedHuggingFaceUrl(
+            `/api/models/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
+          );
+          assert.equal(url.origin, "https://huggingface.co");
+          assert.equal(url.hostname, "huggingface.co");
+          assert.equal(url.pathname.includes(".."), false);
+        } catch (err) {
+          assert.equal((err as { status?: number }).status, 400);
+        }
+      }),
+      { numRuns: 200 }
     );
   });
 });

@@ -164,12 +164,119 @@ interface HfConfigJson {
   vocab_size?: number;
 }
 
-async function fetchJsonWithFallback<T>(urls: string[], timeoutMs = 12_000): Promise<T | null> {
-  for (const url of urls) {
+const TRUSTED_HF_ORIGIN = "https://huggingface.co";
+const TRUSTED_HF_HOSTNAME = "huggingface.co";
+const HUB_AUTHOR_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const HUB_REPO_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
+
+function createHubValidationError(message: string): Error & { status: number } {
+  const err = new Error(message) as Error & { status: number };
+  err.status = 400;
+  return err;
+}
+
+export function assertValidHubAuthor(rawAuthor: string): string {
+  if (typeof rawAuthor !== "string") {
+    throw createHubValidationError("Invalid Hugging Face username format.");
+  }
+  const author = rawAuthor.trim();
+  if (!HUB_AUTHOR_PATTERN.test(author) || author.includes("..")) {
+    throw createHubValidationError("Invalid Hugging Face username format.");
+  }
+  return author;
+}
+
+export function assertValidHubRepoId(rawId: string): { owner: string; repo: string; id: string } {
+  if (typeof rawId !== "string") {
+    throw createHubValidationError("Invalid Hugging Face repository ID.");
+  }
+  const trimmed = rawId.trim();
+  const segments = trimmed.split("/");
+  if (segments.length !== 2) {
+    throw createHubValidationError("Invalid Hugging Face repository ID.");
+  }
+  const [owner, repo] = segments;
+  if (
+    !HUB_REPO_SEGMENT_PATTERN.test(owner) ||
+    !HUB_REPO_SEGMENT_PATTERN.test(repo) ||
+    owner === "." ||
+    owner === ".." ||
+    repo === "." ||
+    repo === ".." ||
+    owner.includes("..") ||
+    repo.includes("..")
+  ) {
+    throw createHubValidationError("Invalid Hugging Face repository ID.");
+  }
+  return { owner, repo, id: `${owner}/${repo}` };
+}
+
+function assertTrustedHuggingFaceUrl(target: URL | string): URL {
+  let parsed: URL;
+  try {
+    parsed = target instanceof URL ? new URL(target.toString()) : new URL(target);
+  } catch {
+    throw createHubValidationError("Invalid Hugging Face Hub URL.");
+  }
+
+  const lowerPath = parsed.pathname.toLowerCase();
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== TRUSTED_HF_HOSTNAME ||
+    parsed.origin !== TRUSTED_HF_ORIGIN ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    lowerPath.includes("..") ||
+    lowerPath.includes("%2e") ||
+    lowerPath.includes("%5c") ||
+    lowerPath.includes("\\")
+  ) {
+    throw createHubValidationError("Blocked untrusted Hugging Face Hub request URL.");
+  }
+
+  return parsed;
+}
+
+export function buildTrustedHuggingFaceUrl(
+  pathname: string,
+  searchParams?: Record<string, string>
+): URL {
+  const lowerInput = pathname.toLowerCase();
+  if (
+    !pathname.startsWith("/") ||
+    pathname.startsWith("//") ||
+    lowerInput.includes("..") ||
+    lowerInput.includes("%2e") ||
+    lowerInput.includes("%5c") ||
+    lowerInput.includes("\\")
+  ) {
+    throw createHubValidationError("Invalid Hugging Face Hub request path.");
+  }
+
+  const url = new URL(pathname, TRUSTED_HF_ORIGIN);
+  if (searchParams) {
+    for (const [key, value] of Object.entries(searchParams)) {
+      url.searchParams.set(key, value);
+    }
+  }
+  return assertTrustedHuggingFaceUrl(url);
+}
+
+async function fetchJsonWithFallback<T>(urls: URL[], timeoutMs = 12_000): Promise<T | null> {
+  for (const candidate of urls) {
+    const parsed = assertTrustedHuggingFaceUrl(candidate);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname !== TRUSTED_HF_HOSTNAME ||
+      parsed.origin !== TRUSTED_HF_ORIGIN
+    ) {
+      throw createHubValidationError("Blocked untrusted Hugging Face Hub request URL.");
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      const res = await fetch(parsed.toString(), {
         headers: { Accept: "application/json", "User-Agent": HUB_USER_AGENT },
         signal: controller.signal,
       });
@@ -186,15 +293,24 @@ async function fetchJsonWithFallback<T>(urls: string[], timeoutMs = 12_000): Pro
 }
 
 async function fetchTextWithFallback(
-  urls: string[],
+  urls: URL[],
   timeoutMs = 10_000
 ): Promise<{ text: string; status: number } | { text: null; status: number }> {
   let lastStatus = 502;
-  for (const url of urls) {
+  for (const candidate of urls) {
+    const parsed = assertTrustedHuggingFaceUrl(candidate);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname !== TRUSTED_HF_HOSTNAME ||
+      parsed.origin !== TRUSTED_HF_ORIGIN
+    ) {
+      throw createHubValidationError("Blocked untrusted Hugging Face Hub request URL.");
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(url, {
+      const res = await fetch(parsed.toString(), {
         headers: { "User-Agent": HUB_USER_AGENT },
         signal: controller.signal,
       });
@@ -256,7 +372,8 @@ export async function fetchHubProfileV2(
   rawAuthor: string,
   forceRefresh = false
 ): Promise<PipelineEnvelope<HubProfilePayload>> {
-  const cacheKey = rawAuthor.toLowerCase();
+  const author = assertValidHubAuthor(rawAuthor);
+  const cacheKey = author.toLowerCase();
   const cached = profileCache.get(cacheKey);
   if (!forceRefresh && cached && Date.now() - cached.timestamp < HF_PROFILE_TTL_MS) {
     return {
@@ -268,22 +385,37 @@ export async function fetchHubProfileV2(
     };
   }
 
-  const encoded = encodeURIComponent(rawAuthor);
+  const encodedAuthor = encodeURIComponent(author);
   const [modelsRaw, datasetsRaw, spacesRaw, overviewRaw] = await Promise.all([
     fetchJsonWithFallback<HfRawRepo[]>([
-      `https://huggingface.co/api/models?author=${encoded}&sort=lastModified&direction=-1&limit=100`,
-      `https://huggingface.co/api/models?author=${encoded}&limit=100`,
+      buildTrustedHuggingFaceUrl("/api/models", {
+        author,
+        sort: "lastModified",
+        direction: "-1",
+        limit: "100",
+      }),
+      buildTrustedHuggingFaceUrl("/api/models", { author, limit: "100" }),
     ]),
     fetchJsonWithFallback<HfRawRepo[]>([
-      `https://huggingface.co/api/datasets?author=${encoded}&sort=lastModified&direction=-1&limit=100`,
-      `https://huggingface.co/api/datasets?author=${encoded}&limit=100`,
+      buildTrustedHuggingFaceUrl("/api/datasets", {
+        author,
+        sort: "lastModified",
+        direction: "-1",
+        limit: "100",
+      }),
+      buildTrustedHuggingFaceUrl("/api/datasets", { author, limit: "100" }),
     ]),
     fetchJsonWithFallback<HfRawRepo[]>([
-      `https://huggingface.co/api/spaces?author=${encoded}&sort=lastModified&direction=-1&limit=100`,
-      `https://huggingface.co/api/spaces?author=${encoded}&limit=100`,
+      buildTrustedHuggingFaceUrl("/api/spaces", {
+        author,
+        sort: "lastModified",
+        direction: "-1",
+        limit: "100",
+      }),
+      buildTrustedHuggingFaceUrl("/api/spaces", { author, limit: "100" }),
     ]),
     fetchJsonWithFallback<HfUserOverview>([
-      `https://huggingface.co/api/users/${encoded}/overview`,
+      buildTrustedHuggingFaceUrl(`/api/users/${encodedAuthor}/overview`),
     ]),
   ]);
 
@@ -299,7 +431,7 @@ export async function fetchHubProfileV2(
       };
     }
     throw new Error(
-      `Could not reach Hugging Face Hub API for "${rawAuthor}". Please try again.`
+      `Could not reach Hugging Face Hub API for "${author}". Please try again.`
     );
   }
 
@@ -320,17 +452,17 @@ export async function fetchHubProfileV2(
 
   const payload: HubProfilePayload = {
     profile: {
-      username: overviewRaw?.user || rawAuthor,
+      username: overviewRaw?.user || author,
       fullname:
         overviewRaw?.fullname ||
-        (cacheKey === "nanthasit" ? "Nanthasit Burankum" : rawAuthor),
+        (cacheKey === "nanthasit" ? "Nanthasit Burankum" : author),
       avatarUrl: overviewRaw?.avatarUrl || null,
       bio:
         overviewRaw?.details ||
         (cacheKey === "nanthasit"
           ? "AI fine-tuning specialist based in Ireland. Creator of the SakThai Context tool-calling LLM family and House of Sak open agent ecosystem."
-          : `Public Hugging Face Hub profile for ${rawAuthor}.`),
-      profileUrl: `https://huggingface.co/${rawAuthor}`,
+          : `Public Hugging Face Hub profile for ${author}.`),
+      profileUrl: buildTrustedHuggingFaceUrl(`/${encodedAuthor}`).toString(),
       numFollowers: overviewRaw?.numFollowers ?? null,
     },
     stats: {
@@ -358,8 +490,12 @@ export async function fetchHubProfileV2(
 
 export async function fetchHubReadmeV2(
   kind: RepoKind,
-  id: string
+  rawId: string
 ): Promise<PipelineEnvelope<HubReadmePayload>> {
+  if (kind !== "model" && kind !== "dataset" && kind !== "space") {
+    throw createHubValidationError("Invalid repository kind.");
+  }
+  const { owner, repo, id } = assertValidHubRepoId(rawId);
   const cacheKey = `${kind}:${id}`;
   const cached = readmeCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < HF_README_TTL_MS) {
@@ -372,10 +508,11 @@ export async function fetchHubReadmeV2(
     };
   }
 
-  const prefix = kind === "dataset" ? "datasets/" : kind === "space" ? "spaces/" : "";
+  const encodedRepoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const prefix = kind === "dataset" ? "/datasets" : kind === "space" ? "/spaces" : "";
   const result = await fetchTextWithFallback([
-    `https://huggingface.co/${prefix}${id}/raw/main/README.md`,
-    `https://huggingface.co/${prefix}${id}/resolve/main/README.md`,
+    buildTrustedHuggingFaceUrl(`${prefix}/${encodedRepoPath}/raw/main/README.md`),
+    buildTrustedHuggingFaceUrl(`${prefix}/${encodedRepoPath}/resolve/main/README.md`),
   ]);
 
   if (result.text === null) {
@@ -408,27 +545,32 @@ async function fetchSingleModelSpec(
   rawId: string,
   group: "sakthai" | "baseline"
 ): Promise<ModelComparisonSpecPayload> {
-  const id = rawId.trim();
+  const { owner, repo, id } = assertValidHubRepoId(rawId);
   const cacheKey = `${group}:${id}`;
   const cached = compareCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < HF_COMPARE_TTL_MS) {
     return cached.payload;
   }
 
-  const shortName = id.split("/").slice(1).join("/");
-  const author = id.split("/")[0];
+  const shortName = repo;
+  const author = owner;
+  const encodedRepoPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
   const [detail, tree, configJson, readmeRes] = await Promise.all([
-    fetchJsonWithFallback<HfModelDetail>([`https://huggingface.co/api/models/${id}`]),
-    fetchJsonWithFallback<HfTreeEntry[]>([`https://huggingface.co/api/models/${id}/tree/main`]),
+    fetchJsonWithFallback<HfModelDetail>([
+      buildTrustedHuggingFaceUrl(`/api/models/${encodedRepoPath}`),
+    ]),
+    fetchJsonWithFallback<HfTreeEntry[]>([
+      buildTrustedHuggingFaceUrl(`/api/models/${encodedRepoPath}/tree/main`),
+    ]),
     fetchJsonWithFallback<HfConfigJson>([
-      `https://huggingface.co/${id}/raw/main/config.json`,
-      `https://huggingface.co/${id}/resolve/main/config.json`,
+      buildTrustedHuggingFaceUrl(`/${encodedRepoPath}/raw/main/config.json`),
+      buildTrustedHuggingFaceUrl(`/${encodedRepoPath}/resolve/main/config.json`),
     ]),
     fetchTextWithFallback(
       [
-        `https://huggingface.co/${id}/raw/main/README.md`,
-        `https://huggingface.co/${id}/resolve/main/README.md`,
+        buildTrustedHuggingFaceUrl(`/${encodedRepoPath}/raw/main/README.md`),
+        buildTrustedHuggingFaceUrl(`/${encodedRepoPath}/resolve/main/README.md`),
       ],
       8_000
     ),

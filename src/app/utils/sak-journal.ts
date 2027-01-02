@@ -282,7 +282,7 @@ export function computeJournalingStreak(
   const yesterday = new Date(cursor.getTime() - 86_400_000);
   const yesterdayKey = toLocalDayKey(yesterday.toISOString())!;
 
-  let activeCursor: Date | null = null;
+  let activeCursor: Date;
   if (uniqueDays.has(todayKey)) {
     activeCursor = cursor;
   } else if (uniqueDays.has(yesterdayKey)) {
@@ -292,9 +292,7 @@ export function computeJournalingStreak(
   }
 
   let streak = 0;
-  while (activeCursor) {
-    const key = toLocalDayKey(activeCursor.toISOString())!;
-    if (!uniqueDays.has(key)) break;
+  while (uniqueDays.has(toLocalDayKey(activeCursor.toISOString())!)) {
     streak += 1;
     activeCursor = new Date(activeCursor.getTime() - 86_400_000);
   }

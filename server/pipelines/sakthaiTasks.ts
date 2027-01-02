@@ -27,11 +27,18 @@ export function formatApiError(err: unknown): { status: number; message: string 
 }
 
 function extractJsonObject(text: string): Record<string, unknown> | null {
-  const cleaned = text
-    .trim()
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/\s*```$/, "");
+  let cleaned = text.trim();
+  if (cleaned.startsWith("```")) {
+    cleaned = cleaned.slice(3);
+    if (cleaned.slice(0, 4).toLowerCase() === "json") {
+      cleaned = cleaned.slice(4);
+    }
+    cleaned = cleaned.trimStart();
+  }
+  if (cleaned.endsWith("```")) {
+    cleaned = cleaned.slice(0, -3).trimEnd();
+  }
+  cleaned = cleaned.trim();
 
   try {
     const direct = JSON.parse(cleaned);
@@ -350,6 +357,8 @@ interface RubricQuestionInput {
   criteria?: Record<string, string> | string[];
 }
 
+const FORBIDDEN_RUBRIC_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export async function evaluateDecisionRubricPipeline(params: {
   inputText?: string;
   questions: Record<string, unknown>;
@@ -357,7 +366,9 @@ export async function evaluateDecisionRubricPipeline(params: {
 }) {
   const runGenerate = params.generateFn ?? generateWithSakthai;
   const text = (params.inputText || "").trim();
-  const entries = Object.entries(params.questions) as Array<[string, RubricQuestionInput]>;
+  const entries = (Object.entries(params.questions) as Array<[string, RubricQuestionInput]>).filter(
+    ([key]) => !FORBIDDEN_RUBRIC_KEYS.has(key)
+  );
 
   const questionSpecText = entries
     .map(([key, q]) => {
@@ -376,10 +387,13 @@ export async function evaluateDecisionRubricPipeline(params: {
   });
 
   const parsed = extractJsonObject(inference.text) ?? {};
-  const answers: Record<string, unknown> = {};
+  const answersMap = new Map<string, unknown>();
 
   for (const [key, q] of entries) {
-    const rawAns = parsed[key] as Record<string, unknown> | boolean | number | string | undefined;
+    if (FORBIDDEN_RUBRIC_KEYS.has(key)) continue;
+    const rawAns = (
+      Object.prototype.hasOwnProperty.call(parsed, key) ? parsed[key] : undefined
+    ) as Record<string, unknown> | boolean | number | string | undefined;
     const qType = q?.type || "noul";
 
     if (qType === "noul") {
@@ -397,14 +411,17 @@ export async function evaluateDecisionRubricPipeline(params: {
       } else {
         boolVal = /tool_call|\{|\}|sakthai|json/i.test(text);
       }
-      answers[key] = {
+      answersMap.set(key, {
         type: "noul",
         noul: Number((boolVal ? Math.max(0.65, conf) : Math.min(0.35, 1 - conf)).toFixed(3)),
         confidence: Number(conf.toFixed(3)),
-      };
+      });
     } else if (qType === "choice") {
-      const options =
-        q?.criteria && !Array.isArray(q.criteria) ? Object.keys(q.criteria) : ["option_a", "option_b"];
+      const filteredOptions =
+        q?.criteria && !Array.isArray(q.criteria)
+          ? Object.keys(q.criteria).filter((opt) => !FORBIDDEN_RUBRIC_KEYS.has(opt))
+          : ["option_a", "option_b"];
+      const options = filteredOptions.length > 0 ? filteredOptions : ["option_a", "option_b"];
       let chosen = options[0] ?? "unknown";
       let conf = 0.76;
       if (typeof rawAns === "string" && options.includes(rawAns)) {
@@ -417,24 +434,25 @@ export async function evaluateDecisionRubricPipeline(params: {
           conf = rawAns.confidence;
         }
       }
-      const probabilities: Record<string, number> = {};
+      const probMap = new Map<string, number>();
       const remainder = options.length > 1 ? (1 - conf) / (options.length - 1) : 0;
       for (const opt of options) {
-        probabilities[opt] = Number((opt === chosen ? conf : remainder).toFixed(3));
+        if (FORBIDDEN_RUBRIC_KEYS.has(opt)) continue;
+        probMap.set(opt, Number((opt === chosen ? conf : remainder).toFixed(3)));
       }
-      answers[key] = {
+      answersMap.set(key, {
         type: "choice",
         choice: chosen,
-        probabilities,
+        probabilities: Object.fromEntries(probMap),
         confidence: Number(conf.toFixed(3)),
-      };
+      });
     } else {
       const legendArray = Array.isArray(q?.criteria)
         ? q.criteria
         : ["0 - Poor", "1 - Weak", "2 - Adequate", "3 - Strong", "4 - Exemplary"];
-      const legend: Record<string, string> = {};
+      const legendMap = new Map<string, string>();
       legendArray.forEach((desc, idx) => {
-        legend[String(idx)] = desc;
+        legendMap.set(String(idx), desc);
       });
       let score = 3;
       let conf = 0.78;
@@ -448,23 +466,26 @@ export async function evaluateDecisionRubricPipeline(params: {
           conf = rawAns.confidence;
         }
       }
-      const probabilities: Record<string, number> = {};
+      const probMap = new Map<string, number>();
       for (let i = 0; i <= 4; i++) {
-        probabilities[String(i)] = i === score ? Number(conf.toFixed(3)) : Number(((1 - conf) / 4).toFixed(3));
+        probMap.set(
+          String(i),
+          i === score ? Number(conf.toFixed(3)) : Number(((1 - conf) / 4).toFixed(3))
+        );
       }
-      answers[key] = {
+      answersMap.set(key, {
         type: "score",
         score,
-        legend,
-        probabilities,
+        legend: Object.fromEntries(legendMap),
+        probabilities: Object.fromEntries(probMap),
         confidence: Number(conf.toFixed(3)),
-      };
+      });
     }
   }
 
   return {
     model: `${inference.modelName} (${inference.latencyMs} ms · ${inference.tokensPerSec} tok/s)`,
-    answers,
+    answers: Object.fromEntries(answersMap),
     usage: {
       latencyMs: inference.latencyMs,
       tokensGenerated: inference.tokensGenerated,
@@ -617,6 +638,18 @@ export async function evaluateBenchmarkCohortPipeline(
   };
 }
 
+function extractToolCallBlock(text: string): string | null {
+  const lower = text.toLowerCase();
+  const openTag = "<tool_call>";
+  const closeTag = "</tool_call>";
+  const openIdx = lower.indexOf(openTag);
+  if (openIdx === -1) return null;
+  const contentStart = openIdx + openTag.length;
+  const closeIdx = lower.indexOf(closeTag, contentStart);
+  if (closeIdx === -1) return null;
+  return text.slice(contentStart, closeIdx);
+}
+
 function scoreToolOutputLocally(
   prompt: string,
   candidateOutput: string,
@@ -624,12 +657,9 @@ function scoreToolOutputLocally(
   targetAgent?: string
 ) {
   const trimmed = candidateOutput.trim();
-  const hasToolTag = /<tool_call>[\s\S]*?<\/tool_call>/i.test(trimmed);
-  const jsonObj = extractJsonObject(
-    hasToolTag
-      ? trimmed.match(/<tool_call>([\s\S]*?)<\/tool_call>/i)?.[1] ?? trimmed
-      : trimmed
-  );
+  const toolCallInner = extractToolCallBlock(trimmed);
+  const hasToolTag = toolCallInner !== null;
+  const jsonObj = extractJsonObject(toolCallInner ?? trimmed);
 
   const validJsonProb = jsonObj ? (hasToolTag ? 96.5 : 88.0) : /"name"\s*:/.test(trimmed) ? 58.0 : 22.0;
 

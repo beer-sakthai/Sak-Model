@@ -83,7 +83,11 @@ async function handleHubProfile(req: Request, res: Response, isV2: boolean) {
       res.json(envelope.data);
     }
   } catch (err) {
-    res.status(502).json({
+    const status =
+      typeof (err as { status?: unknown }).status === "number"
+        ? (err as { status: number }).status
+        : 502;
+    res.status(status).json({
       error: err instanceof Error ? err.message : `Could not reach Hugging Face Hub API for "${rawAuthor}".`,
     });
   }
@@ -151,7 +155,11 @@ async function handleHubCompare(req: Request, res: Response, isV2: boolean) {
       res.json(envelope.data);
     }
   } catch (err) {
-    res.status(502).json({
+    const status =
+      typeof (err as { status?: unknown }).status === "number"
+        ? (err as { status: number }).status
+        : 502;
+    res.status(status).json({
       error: err instanceof Error ? err.message : "Failed to fetch Hugging Face model comparison metadata.",
     });
   }
@@ -508,12 +516,12 @@ function sanitizeJsonPayload(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeJsonPayload(item, depth + 1));
   }
-  const clean: Record<string, unknown> = Object.create(null);
+  const cleanMap = new Map<string, unknown>();
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     if (FORBIDDEN_OBJECT_KEYS.has(key)) continue;
-    clean[key] = sanitizeJsonPayload(entry, depth + 1);
+    cleanMap.set(key, sanitizeJsonPayload(entry, depth + 1));
   }
-  return Object.assign({}, clean);
+  return Object.fromEntries(cleanMap);
 }
 
 export async function createApp(options: { serveFrontend?: boolean; isProduction?: boolean } = {}) {
@@ -671,7 +679,9 @@ export async function createApp(options: { serveFrontend?: boolean; isProduction
         return;
       }
 
-      const systemPrompt = HOUSE_OF_SAK_PERSONAS[persona] ?? HOUSE_OF_SAK_PERSONAS.core;
+      const systemPrompt = Object.prototype.hasOwnProperty.call(HOUSE_OF_SAK_PERSONAS, persona)
+        ? HOUSE_OF_SAK_PERSONAS[persona]
+        : HOUSE_OF_SAK_PERSONAS.core;
       const result = await chatWithSakthai({
         systemPrompt,
         history: Array.isArray(history) ? history : [],
@@ -720,7 +730,9 @@ export async function createApp(options: { serveFrontend?: boolean; isProduction
     };
 
     try {
-      const systemPrompt = HOUSE_OF_SAK_PERSONAS[persona] ?? HOUSE_OF_SAK_PERSONAS.core;
+      const systemPrompt = Object.prototype.hasOwnProperty.call(HOUSE_OF_SAK_PERSONAS, persona)
+        ? HOUSE_OF_SAK_PERSONAS[persona]
+        : HOUSE_OF_SAK_PERSONAS.core;
       const result = await chatWithSakthai({
         systemPrompt,
         history: Array.isArray(history) ? history : [],

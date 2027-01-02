@@ -57,8 +57,10 @@ describe("Markdown sanitization & SVG XML escaping security", () => {
     const strictSanitizer = (html: string) => {
       receivedRawChunks.push(html);
       return html
-        .replace(/<script[\s\S]*?<\/script>/gi, "")
-        .replace(/\son\w+="[^"]*"/gi, "");
+        .split('<script>alert("xss")</script>')
+        .join("")
+        .split(' onerror="alert(1)"')
+        .join("");
     };
 
     const output = renderSanitizedMarkdown(dirtyInput, strictSanitizer);
@@ -99,7 +101,8 @@ describe("Markdown sanitization & SVG XML escaping security", () => {
 
     const purifyAny = DOMPurify as unknown as { sanitize?: (html: string) => string };
     const prevSanitize = purifyAny.sanitize;
-    purifyAny.sanitize = (html: string) => html.replace(/<script[\s\S]*?<\/script>/gi, "");
+    purifyAny.sanitize = (html: string) =>
+      html.split("<script>alert(1)</script>").join("");
 
     try {
       const bypassed: string[] = [];

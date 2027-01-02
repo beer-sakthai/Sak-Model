@@ -6,6 +6,15 @@ import { createApp } from "../server.ts";
 let baseUrl = "";
 let closeServer: (() => Promise<void>) | null = null;
 
+function isHuggingFaceUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" && parsed.hostname === "huggingface.co";
+  } catch {
+    return false;
+  }
+}
+
 describe("Express v2 & legacy v1 API route coverage and input-type safety", () => {
   before(async () => {
     const app = await createApp({ serveFrontend: false });
@@ -363,7 +372,7 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
       // Intercept only external Hugging Face requests; pass local loopback through cleanly
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        if (url.startsWith("https://huggingface.co")) {
+        if (isHuggingFaceUrl(url)) {
           return new Response("Upstream Hub unavailable", { status: 503 });
         }
         return originalFetch(input, init);
@@ -413,7 +422,7 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
     try {
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        if (url.startsWith("https://huggingface.co")) {
+        if (isHuggingFaceUrl(url)) {
           if (url.includes("README.md")) {
             return new Response("# Legacy Card\nSakThai GGUF", { status: 200 });
           }
@@ -673,7 +682,7 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
       // 1) Mock Hugging Face Hub responses for v2 & legacy v1 profile + v2 readme
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
         const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-        if (url.startsWith("https://huggingface.co")) {
+        if (isHuggingFaceUrl(url)) {
           if (url.includes("/api/models?")) {
             return new Response(
               JSON.stringify([
@@ -827,8 +836,8 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
       // 3c) /api/v2/hub/compare upstream throw returns structured 502 error
       const prevFetchForCompare = globalThis.fetch;
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-        const url = String(input);
-        if (url.startsWith("https://huggingface.co/")) {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (isHuggingFaceUrl(url)) {
           throw new Error("Simulated HF upstream outage");
         }
         return prevFetchForCompare(input, init);
