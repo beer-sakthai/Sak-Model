@@ -1,7 +1,10 @@
 import "@angular/compiler";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { MetallicAudioService } from "../src/app/services/metallic-audio.service";
+import { MetallicAudioService, STAGE_METAL_MAP } from "../src/app/services/metallic-audio.service";
+import { SAK_CYCLE_STAGES } from "../src/app/utils/sak-cycle";
+import { SAK_FAMILY_COMPANIONS } from "../src/app/utils/sak-journal";
+import { SAK_STAGE_SOUND_PROFILES } from "../src/app/utils/sak-ambient-synth";
 
 interface RecordedOsc {
   type: string;
@@ -469,5 +472,112 @@ describe("MetallicAudioService Web Audio synthesis & background loop lifecycle",
       brokenSvc.playStageChime("joy");
       brokenSvc.ngOnDestroy();
     });
+  });
+
+  it("handles unlock listener ignore/bail guards, synchronous play() throws, and throwing pause/close teardown safely", () => {
+    const listeners = new Map<string, Set<EventListener>>();
+    let playCallCount = 0;
+
+    class ThrowingAudio {
+      src = "";
+      loop = false;
+      preload = "";
+      volume = 0.25;
+      paused = true;
+      constructor(src: string) {
+        this.src = src;
+      }
+      play() {
+        playCallCount += 1;
+        throw new Error("Synchronous NotAllowedError");
+      }
+      pause() {
+        throw new Error("Media teardown error");
+      }
+      addEventListener() {
+        // No-op mock listener
+      }
+    }
+
+    (globalThis as Record<string, unknown>).Audio = ThrowingAudio;
+    (globalThis as Record<string, unknown>).window = {
+      localStorage: { getItem: () => null, setItem: () => {} },
+      AudioContext: class ThrowingCloseCtx {
+        state = "running";
+        currentTime = 0;
+        destination = {};
+        createOscillator() {
+          throw new Error("Oscillator scheduling blocked");
+        }
+        createBiquadFilter() {
+          return {};
+        }
+        createGain() {
+          return {};
+        }
+        close() {
+          throw new Error("Close failed");
+        }
+      },
+      addEventListener(type: string, fn: EventListener) {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type)!.add(fn);
+      },
+      removeEventListener(type: string, fn: EventListener) {
+        listeners.get(type)?.delete(fn);
+      },
+    };
+
+    const svc = new MetallicAudioService();
+    const teardown = svc.installGlobalButtonFeedback();
+    assert.equal(svc.awaitingInteraction(), true);
+    assert.equal(playCallCount, 1);
+
+    // Click on [data-audio-toggle="true"] is skipped by unlock listener
+    const clickFns = [...(listeners.get("click") ?? [])];
+    assert.equal(clickFns.length, 1);
+    clickFns[0]({
+      target: { closest: (sel: string) => (sel === "[data-audio-toggle='true']" ? {} : null) },
+    } as unknown as Event);
+    assert.equal(playCallCount, 1);
+
+    // Rotor detent & stage transition catch scheduling errors cleanly
+    assert.doesNotThrow(() => {
+      svc.playRotorDetent(420, 0.2);
+      svc.playStageTransition("dream", "hope");
+      svc.playStageChime("care");
+    });
+
+    // When disabled before next unlock event fires, unlock listener bails and detaches
+    svc.enabled.set(false);
+    clickFns[0]({ target: { closest: () => null } } as unknown as Event);
+    assert.equal((listeners.get("click") ?? new Set()).size, 0);
+
+    // Teardown swallows pause() and ctx.close() exceptions cleanly
+    assert.doesNotThrow(() => {
+      teardown();
+      svc.ngOnDestroy();
+    });
+    assert.equal(svc.isPlaying(), false);
+  });
+
+  it("enforces 6-stage Sak Cycle contract across visual stages, journal companions, synth profiles, and audio metal triad", () => {
+    assert.equal(SAK_CYCLE_STAGES.length, 6);
+    assert.equal(SAK_FAMILY_COMPANIONS.length, 6);
+    assert.equal(SAK_STAGE_SOUND_PROFILES.length, 6);
+    assert.equal(STAGE_METAL_MAP.length, 6);
+
+    for (let i = 0; i < 6; i += 1) {
+      assert.equal(SAK_CYCLE_STAGES[i].id, SAK_FAMILY_COMPANIONS[i].stage);
+      assert.equal(SAK_CYCLE_STAGES[i].id, SAK_STAGE_SOUND_PROFILES[i].id);
+      assert.equal(SAK_CYCLE_STAGES[i].companion, SAK_FAMILY_COMPANIONS[i].name);
+      assert.equal(
+        STAGE_METAL_MAP[i],
+        SAK_CYCLE_STAGES[i].metal,
+        `Audio metal mismatch for stage ${SAK_CYCLE_STAGES[i].label}`
+      );
+    }
+    // Explicitly guard the Hope silver metal alignment
+    assert.equal(STAGE_METAL_MAP[1], "silver");
   });
 });

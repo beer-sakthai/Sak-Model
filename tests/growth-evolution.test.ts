@@ -69,5 +69,6 @@ describe("Growth Stage Autonomous Skill Acquisition, Recursive Self-Play & Domai
     assert.equal(svg.nodes.length, 5);
     assert.ok(svg.polylinePoints.split(" ").length === 5);
     assert.match(report.chatPrompt, /Thai Legal & Compliance.*Adversarial Proposer.*4 generations/);
+    assert.deepEqual(buildTrajectorySvgPoints([]), { polylinePoints: "", nodes: [] });
   });
 });

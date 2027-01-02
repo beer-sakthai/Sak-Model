@@ -424,5 +424,30 @@ describe("Local SakThai GGUF runtime lifecycle & download manager", () => {
     await waitFor(() => state.status === "error");
     assert.match(state.error ?? "", /empty response body|HTTP 200/i);
   });
+
+  it("cleans up partial .part file when download stream errors mid-transfer", async () => {
+    const targetSpec = SAKTHAI_MODEL_CATALOG[0];
+    const partPath = `${getModelFilePath(targetSpec)}.part`;
+
+    const failingStream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1024));
+      },
+      pull(controller) {
+        controller.error(new Error("Simulated TCP stream reset"));
+      },
+    });
+
+    globalThis.fetch = (async () =>
+      new Response(failingStream, {
+        status: 200,
+        headers: { "Content-Length": "4096" },
+      })) as typeof fetch;
+
+    const state = await startSakthaiModelDownload(targetSpec.id);
+    await waitFor(() => state.status === "error");
+    assert.match(state.error ?? "", /Simulated TCP stream reset|aborted/i);
+    assert.equal(fs.existsSync(partPath), false);
+  });
 });
 

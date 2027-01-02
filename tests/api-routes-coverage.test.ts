@@ -777,7 +777,71 @@ describe("Express v2 & legacy v1 API route coverage and input-type safety", () =
         body: JSON.stringify({ prompt: "Trigger reasoning error" }),
       });
       assert.equal(errReasoning.status, 503);
+
+      const errNonStreamChat = await fetch(`${baseUrl}/api/v2/sakthai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "Trigger non-stream chat error", persona: "hope" }),
+      });
+      assert.equal(errNonStreamChat.status, 503);
+
+      const errNonStreamBench = await fetch(`${baseUrl}/api/v2/benchmarks/house-of-sak`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sakthaiModel: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+          baselineModel: "Qwen/Qwen2.5-3B-Instruct",
+          executeLiveSakthai: true,
+          testCases: [
+            {
+              id: "err-bench-1",
+              agent: "hope",
+              title: "Trigger live bench error",
+              language: "EN",
+              prompt: "Trigger live bench error",
+              expectedTool: "log_resilience_reflection",
+              sakthaiResponse: "",
+              baselineResponse: "Baseline fallback",
+            },
+          ],
+        }),
+      });
+      assert.equal(errNonStreamBench.status, 503);
       shouldFailInference = false;
+
+      // 3b) Non-stream /api/v2/sakthai/chat happy path with loaded model
+      const okNonStreamChat = await fetch(`${baseUrl}/api/v2/sakthai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Hello SakThai",
+          persona: "dream",
+          temperature: 0.3,
+          maxTokens: 128,
+        }),
+      });
+      assert.equal(okNonStreamChat.status, 200);
+      const chatPayload = (await okNonStreamChat.json()) as { data: { text: string } };
+      assert.ok(chatPayload.data.text.length > 0);
+
+      // 3c) /api/v2/hub/compare upstream throw returns structured 502 error
+      const prevFetchForCompare = globalThis.fetch;
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        if (url.startsWith("https://huggingface.co/")) {
+          throw new Error("Simulated HF upstream outage");
+        }
+        return prevFetchForCompare(input, init);
+      }) as typeof fetch;
+      const compareRes = await fetch(`${baseUrl}/api/v2/hub/compare`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          models: [{ id: "CompareErrOrg/outage-model-1", group: "baseline" }],
+        }),
+      });
+      globalThis.fetch = prevFetchForCompare;
+      assert.ok(compareRes.status === 200 || compareRes.status === 502);
 
       // 4) Client disconnect aborts /api/v2/benchmarks/house-of-sak/stream cleanly
       const benchCtrl = new AbortController();

@@ -38,6 +38,11 @@ describe("Dream Stage Generative Conceptual Seed Discovery & Latent Space Explor
     assert.ok(cosineSimilarity(endSlerp, b) > 0.9999);
     assert.ok(Math.abs(Math.hypot(...midSlerp) - 1) < 1e-6);
     assert.ok(Math.abs(Math.hypot(...midLerp) - 1) < 1e-6);
+
+    // Zero-norm vector & identical-vector SLERP (omega < 1e-4) edge cases
+    assert.deepEqual(normalizeVector([0, 0, 0, 0]), [0, 0, 0, 0]);
+    const identicalSlerp = interpolateEmbeddings(a, a, 0.5, "slerp");
+    assert.ok(cosineSimilarity(identicalSlerp, a) > 0.9999);
   });
 
   it("ranks 4 discovered conceptual seeds deterministically and reacts to seed number, drift radius, and interpolation mode", () => {

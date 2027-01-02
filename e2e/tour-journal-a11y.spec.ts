@@ -41,11 +41,13 @@ test.describe("Welcome Tour, Journal Import/Export, Share Link & Keyboard A11y â
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
-    // Reopen tour manually from Atelier link and close via Skip Tour
-    await page.getByRole("button", { name: /Guided Welcome Tour/i }).click();
+    // Reopen tour manually from Header Tour button (preserves Step 2), advance to Step 3, and navigate to Model Engine via CTA
+    await page.locator('header button[title*="Guided Welcome Tour"]').click();
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Skip Tour", exact: true }).click();
+    await dialog.getByRole("button", { name: "Next Step â†’", exact: true }).click();
+    await dialog.getByRole("button", { name: "View All 6 GGUF Sizes", exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expect(page.locator("app-sakthai-engine")).toBeVisible();
 
     errors.assertZeroErrors();
   });
@@ -154,9 +156,29 @@ test.describe("Welcome Tour, Journal Import/Export, Share Link & Keyboard A11y â
     await expect(journal.getByText("Imported Dream Blueprint")).toBeVisible();
     await expect(journal.getByText("Imported Trust Verification")).toBeVisible();
 
-    // Verify Export MD & Export JSON buttons are now enabled
-    await expect(journal.getByRole("button", { name: "Export MD", exact: true })).toBeEnabled();
-    await expect(journal.getByRole("button", { name: "Export JSON", exact: true })).toBeEnabled();
+    // Verify Emotional Balance Hex Radar SVG reflects 2/6 stages logged
+    await expect(journal.getByText("2 / 6 stages logged (2)")).toBeVisible();
+    const radarSvg = journal.locator('svg[aria-label*="emotional reflection balance hexagon"]');
+    await expect(radarSvg).toBeVisible();
+    await expect(radarSvg.locator("polygon").last()).toHaveAttribute("points", /\d+\.\d+,\d+\.\d+/);
+
+    // Verify Export MD & Export JSON trigger valid downloads
+    const exportMdBtn = journal.getByRole("button", { name: "Export MD", exact: true });
+    const exportJsonBtn = journal.getByRole("button", { name: "Export JSON", exact: true });
+    await expect(exportMdBtn).toBeEnabled();
+    await expect(exportJsonBtn).toBeEnabled();
+
+    const [mdDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      exportMdBtn.click(),
+    ]);
+    expect(mdDownload.suggestedFilename()).toMatch(/sak.*journal.*\.md$/i);
+
+    const [jsonDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      exportJsonBtn.click(),
+    ]);
+    expect(jsonDownload.suggestedFilename()).toMatch(/sak.*journal.*\.json$/i);
 
     // 4) Footer Share Visit Link button copies link and updates label
     const shareBtn = page.locator("footer").getByRole("button", { name: "Share Visit Link", exact: true });

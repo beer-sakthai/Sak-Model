@@ -19,9 +19,9 @@ const STAGE_SFX_STORAGE_KEY = "sakthai_stage_sfx_enabled_v1";
 
 type StageMetalTone = "gold" | "silver" | "copper";
 
-const STAGE_METAL_MAP: readonly StageMetalTone[] = [
+export const STAGE_METAL_MAP: readonly StageMetalTone[] = [
   "gold",   // 01 Dream
-  "gold",   // 02 Hope
+  "silver", // 02 Hope
   "copper", // 03 Care
   "gold",   // 04 Joy
   "silver", // 05 Trust

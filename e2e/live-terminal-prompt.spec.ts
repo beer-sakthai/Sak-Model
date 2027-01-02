@@ -312,4 +312,77 @@ test.describe("Live Terminal & Chat Prompt Submission — Playwright E2E", () =>
 
     errors.assertZeroErrors();
   });
+
+  test("handles Live Execution Terminal Stop Run cancellation and mid-stream SSE error recovery cleanly", async ({
+    page,
+  }) => {
+    const errors = attachErrorGuards(page);
+    let streamMode: "hold" | "error" = "hold";
+
+    await page.route("**/api/v2/benchmarks/house-of-sak/stream", async (route) => {
+      if (streamMode === "hold") {
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        try {
+          await route.fulfill({
+            status: 200,
+            contentType: "text/event-stream; charset=utf-8",
+            body: buildSseBody([
+              {
+                event: "log",
+                data: {
+                  id: "late-1",
+                  ts: new Date().toISOString(),
+                  elapsedMs: 10,
+                  level: "info",
+                  stage: "suite_init",
+                  message: "late-event",
+                },
+              },
+            ]),
+          });
+        } catch {
+          // Expected when Stop Run aborts the in-flight stream
+        }
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream; charset=utf-8",
+        body: buildSseBody([
+          {
+            event: "error",
+            data: { error: "Simulated mid-stream GGUF benchmark fault" },
+          },
+        ]),
+      });
+    });
+
+    await page.goto("/");
+    await page
+      .getByRole("navigation", { name: "Primary studio navigation" })
+      .getByRole("button", { name: "Agent Bench" })
+      .click();
+
+    const workbench = page.locator("app-house-of-sak-workbench");
+    await expect(workbench).toBeVisible();
+
+    // 1) Start benchmark stream and cancel mid-flight via Stop Run
+    const runBtn = workbench.getByRole("button", { name: /Run Agent Benchmark/i }).first();
+    await runBtn.click();
+
+    const stopRunBtn = workbench.getByRole("button", { name: "Stop Run", exact: true });
+    await expect(stopRunBtn).toBeVisible();
+    await stopRunBtn.click();
+    await expect(stopRunBtn).toBeHidden();
+
+    // 2) Next run receives an SSE error event -> surfaces structured Notice banner cleanly
+    streamMode = "error";
+    await runBtn.click();
+    await expect(
+      workbench.getByText(/Notice:.*Simulated mid-stream GGUF benchmark fault/i)
+    ).toBeVisible({ timeout: 10_000 });
+
+    errors.assertZeroErrors();
+  });
 });

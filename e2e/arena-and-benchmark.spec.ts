@@ -15,13 +15,27 @@ test.describe("Dual GGUF Arena & Model Benchmark Suite — Playwright E2E", () =
     const arena = page.locator("app-sakthai-arena");
     await expect(arena).toBeVisible();
 
-    // Swap A <-> B and select Trust stage persona
+    // Swap A <-> B, switch explicit Checkpoint A/B dropdowns, and select Trust stage persona
     const telemetryHeading = arena.locator("h3").first();
     const beforeSwap = ((await telemetryHeading.textContent()) ?? "").trim();
     await arena.getByRole("button", { name: /Swap A/i }).click();
     await expect(telemetryHeading).not.toHaveText(beforeSwap);
 
+    await arena.locator('select[name="arenaLeftModel"]').selectOption("sakthai-1.5b-q4");
+    await arena.locator('select[name="arenaRightModel"]').selectOption("sakthai-3b-v8.1-q4");
+    await expect(telemetryHeading).toContainText("1.5B");
+    await expect(telemetryHeading).toContainText("3B v8.1");
+
     await arena.locator('select[name="arenaStage"]').selectOption("trust");
+
+    // Empty prompt disables Compare Side-by-Side safely
+    const promptBox = arena.locator("textarea");
+    const savedPrompt = await promptBox.inputValue();
+    await promptBox.fill("   ");
+    await expect(
+      arena.getByRole("button", { name: "Compare Side-by-Side", exact: true })
+    ).toBeDisabled();
+    await promptBox.fill(savedPrompt);
 
     // Run side-by-side comparison (works deterministically via calibrated preview when no GGUF is in RAM)
     await arena.getByRole("button", { name: "Compare Side-by-Side", exact: true }).click();

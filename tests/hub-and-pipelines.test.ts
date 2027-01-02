@@ -245,7 +245,9 @@ describe("Hugging Face Hub source pipeline (deterministic mocked fetch)", () => 
     );
 
     // 2) Model comparison handles corrupt config.json + empty tree gracefully
+    let compareFetchCount = 0;
     globalThis.fetch = (async (input: string | URL | Request) => {
+      compareFetchCount += 1;
       const url = String(input);
       if (url.endsWith("/api/models/Nanthasit/partial-card-model")) {
         return mockJsonResponse({
@@ -270,6 +272,15 @@ describe("Hugging Face Hub source pipeline (deterministic mocked fetch)", () => 
     assert.equal(partial.data.models.length, 1);
     assert.equal(partial.data.models[0].id, "Nanthasit/partial-card-model");
     assert.equal(partial.data.models[0].contextWindow, null);
+    const callsAfterFirst = compareFetchCount;
+    assert.ok(callsAfterFirst > 0);
+
+    // Second comparison call for the exact same model hits compareCache (zero new upstream fetches)
+    const cachedPartial = await fetchModelComparisonsV2([
+      { id: "Nanthasit/partial-card-model", group: "sakthai" },
+    ]);
+    assert.equal(cachedPartial.data.models[0].id, "Nanthasit/partial-card-model");
+    assert.equal(compareFetchCount, callsAfterFirst);
   });
 });
 

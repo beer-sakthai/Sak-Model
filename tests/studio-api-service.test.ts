@@ -244,4 +244,69 @@ describe("StudioApiService reactive runtime signals, polling & API delegation", 
 
     assert.equal(calls.length, 19);
   });
+
+  it("polls runtime status periodically while a download is active and stops once complete", async () => {
+    let pollCalls = 0;
+    const downloadingStatus = {
+      engine: "node-llama-cpp",
+      policy: "sakthai-only-local-zero-key",
+      modelsDir: "/tmp/models",
+      activeModelId: null,
+      loadingModelId: null,
+      busy: false,
+      models: [
+        {
+          id: "sakthai-0.5b-v9-q4",
+          name: "SakThai 0.5B",
+          repoId: "Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+          fileName: "sakthai-0.5b-v9-Q4_K_M.gguf",
+          quantization: "Q4_K_M",
+          parameters: "0.5B",
+          sizeBytes: 1000,
+          recommendedContext: 2048,
+          ramRequiredGb: 0.9,
+          specialty: "Fast",
+          description: "Fast",
+          recommended: true,
+          downloadUrl: "https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+          repoUrl: "https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v9-GGUF",
+          downloaded: false,
+          downloadedBytes: 250,
+          active: false,
+          loading: false,
+          download: {
+            modelId: "sakthai-0.5b-v9-q4",
+            status: "downloading" as const,
+            downloadedBytes: 250,
+            totalBytes: 1000,
+            percent: 25,
+            speedMbps: 5,
+            error: null,
+          },
+        },
+      ],
+    };
+
+    Object.assign(studioApi, {
+      getSakthaiStatus: async () => {
+        pollCalls += 1;
+        if (pollCalls >= 2) {
+          return {
+            ...downloadingStatus,
+            models: [{ ...downloadingStatus.models[0], downloaded: true, download: null }],
+          };
+        }
+        return downloadingStatus;
+      },
+    });
+
+    const svc = new StudioApiService();
+    await svc.refreshRuntimeStatus(false);
+    assert.equal(pollCalls, 1);
+
+    // Wait for one 900ms poll interval tick to fire and automatically stop polling
+    await new Promise((resolve) => setTimeout(resolve, 1050));
+    assert.equal(pollCalls, 2);
+    assert.equal(svc.runtimeStatus()?.models[0].downloaded, true);
+  });
 });

@@ -300,6 +300,26 @@ describe("Client API wrapper & SSE stream parsers (studioApi)", () => {
         ),
       /Benchmark stream failed \(HTTP 400\)/
     );
+
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        body: null,
+      }) as unknown as Response) as typeof fetch;
+
+    await assert.rejects(
+      () =>
+        studioApi.streamHouseOfSakBenchmark(
+          {
+            sakthaiModel: "sakthai",
+            baselineModel: "baseline",
+            testCases: [SAMPLE_TEST_CASE],
+          },
+          { onLog: () => undefined }
+        ),
+      /Benchmark stream response body is unavailable/i
+    );
   });
 
   it("sends well-formed requests across all REST helper endpoints", async () => {

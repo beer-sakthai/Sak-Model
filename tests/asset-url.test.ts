@@ -43,5 +43,9 @@ describe("resolveAssetUrl utility", () => {
       resolveAssetUrl("assets/aistudio/track.mp3", "/sakthai-hub-studio///"),
       "/sakthai-hub-studio/assets/aistudio/track.mp3"
     );
+    assert.equal(
+      resolveAssetUrl("/assets/aistudio/track.mp3", "   "),
+      "/assets/aistudio/track.mp3"
+    );
   });
 });
