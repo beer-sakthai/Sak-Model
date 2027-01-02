@@ -1,17 +1,19 @@
-import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges, inject, signal, computed } from "@angular/core";
+import { Component, HostListener, Input, Output, EventEmitter, OnChanges, SimpleChanges, inject, signal, computed } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { StudioApiService } from "../services/studio-api.service";
 import { MarkdownPipe } from "../utils/markdown.pipe";
 import { formatDate, formatNumber } from "../utils/formatters";
 import { resolveAssetUrl } from "../utils/asset-url";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "../utils/view-transition";
 import { ModelBenchmarkComponent } from "./model-benchmark.component";
 import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } from "../../types/studio";
 
 @Component({
   selector: "app-repositories",
   standalone: true,
-  imports: [CommonModule, FormsModule, MarkdownPipe, ModelBenchmarkComponent],
+  imports: [CommonModule, FormsModule, MarkdownPipe, ModelBenchmarkComponent, SlidingTabIndicatorDirective],
   template: `
     <div class="space-y-8">
       <!-- SakThai Editorial Hero Banner -->
@@ -43,7 +45,7 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
               </button>
               <button
                 type="button"
-                (click)="viewMode.set('benchmarks')"
+                (click)="setViewMode('benchmarks')"
                 class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#ECECEF] bg-[#16161A] border border-[#2C2C33] rounded-lg hover:border-[var(--accent)] transition-colors cursor-pointer"
               >
                 <span>Hub Model Benchmarks</span>
@@ -82,25 +84,32 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
 
       <!-- Hub Control Bar & Mode Switcher -->
       <section class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="inline-flex items-center gap-1 p-1 bg-[#0F0F12] border border-[#26262C] rounded-lg w-fit">
+        <div
+          sakTabRail
+          [sakTabKey]="viewMode()"
+          class="sak-tab-rail inline-flex items-center gap-1 p-1 bg-[#0F0F12] border border-[#26262C] rounded-lg w-fit"
+        >
+          <span class="sak-tab-pill" aria-hidden="true"></span>
           <button
             type="button"
-            (click)="viewMode.set('catalog')"
+            (click)="setViewMode('catalog')"
+            [attr.data-tab-active]="viewMode() === 'catalog' ? 'true' : null"
             [class]="
               viewMode() === 'catalog'
-                ? 'px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                : 'px-4 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                ? 'relative z-10 px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-[var(--accent-bright)]'
+                : 'relative z-10 px-4 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
             "
           >
             Repository Catalog ({{ hubData?.stats?.totalRepos ?? 0 }})
           </button>
           <button
             type="button"
-            (click)="viewMode.set('benchmarks')"
+            (click)="setViewMode('benchmarks')"
+            [attr.data-tab-active]="viewMode() === 'benchmarks' ? 'true' : null"
             [class]="
               viewMode() === 'benchmarks'
-                ? 'px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                : 'px-4 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                ? 'relative z-10 px-4 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-[var(--accent-bright)]'
+                : 'relative z-10 px-4 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
             "
           >
             Model Benchmarks
@@ -140,31 +149,31 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
 
       <!-- KPI Strip -->
       <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div class="atelier-panel atelier-card-gold rounded-xl p-5">
+        <div class="atelier-panel atelier-card-gold sak-stagger-item rounded-xl p-5" style="--stagger-index: 0">
           <p class="text-xs text-[#8E919B]">Models</p>
           <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums mt-1">
             {{ hubData?.stats?.models ?? 0 }}
           </p>
         </div>
-        <div class="atelier-panel atelier-card-silver rounded-xl p-5">
+        <div class="atelier-panel atelier-card-silver sak-stagger-item rounded-xl p-5" style="--stagger-index: 1">
           <p class="text-xs text-[#8E919B]">Datasets</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ hubData?.stats?.datasets ?? 0 }}
           </p>
         </div>
-        <div class="atelier-panel atelier-card-silver rounded-xl p-5">
+        <div class="atelier-panel atelier-card-silver sak-stagger-item rounded-xl p-5" style="--stagger-index: 2">
           <p class="text-xs text-[#8E919B]">Spaces</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ hubData?.stats?.spaces ?? 0 }}
           </p>
         </div>
-        <div class="atelier-panel atelier-card-gold rounded-xl p-5">
+        <div class="atelier-panel atelier-card-gold sak-stagger-item rounded-xl p-5" style="--stagger-index: 3">
           <p class="text-xs text-[#8E919B]">Total Downloads</p>
           <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums mt-1">
             {{ fmtNum(hubData?.stats?.totalDownloads ?? 0) }}
           </p>
         </div>
-        <div class="atelier-panel atelier-card-copper rounded-xl p-5 col-span-2 md:col-span-1">
+        <div class="atelier-panel atelier-card-copper sak-stagger-item rounded-xl p-5 col-span-2 md:col-span-1" style="--stagger-index: 4">
           <p class="text-xs text-[#8E919B]">Total Likes</p>
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums mt-1">
             {{ fmtNum(hubData?.stats?.totalLikes ?? 0) }}
@@ -175,12 +184,14 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
       <!-- Mode: Benchmarks -->
       @if (viewMode() === 'benchmarks') {
         <app-model-benchmark
+          class="block sak-view-enter"
           [hubModels]="modelRepos()"
           [initialPinnedModelId]="pinnedBenchmarkModelId()"
           (clearPinnedModel)="pinnedBenchmarkModelId.set(null)"
         ></app-model-benchmark>
       } @else {
         <!-- Mode: Repository Catalog -->
+        <div class="space-y-8 sak-view-enter">
         <!-- Bilingual Local Semantic Search (SakThai Vectorizer) -->
         <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-6 space-y-4">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -408,16 +419,19 @@ import type { HfProfileData, HfRepo, RepoKind, SemanticMatchResult, StudioTab } 
             </div>
           }
         </section>
+        </div>
       }
 
       <!-- Slide-over Live Model Card Inspector Modal -->
       @if (selectedRepo(); as repo) {
         <div
-          class="fixed inset-0 z-50 bg-[#070708]/80 backdrop-blur-[2px] flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          class="sak-modal-backdrop fixed inset-0 z-50 bg-[#070708]/80 backdrop-blur-[2px] flex justify-end"
           (click)="selectedRepo.set(null)"
         >
           <div
-            class="w-full max-w-2xl bg-[#0F0F12] h-full border-l border-[#26262C] flex flex-col shadow-2xl"
+            class="sak-modal-surface w-full max-w-2xl bg-[#0F0F12] h-full border-l border-[#26262C] flex flex-col shadow-2xl"
             (click)="$event.stopPropagation()"
           >
             <div class="px-6 py-5 border-b border-[#26262C] flex items-start justify-between gap-4">
@@ -665,9 +679,23 @@ export class RepositoriesComponent implements OnChanges {
     }
   }
 
+  @HostListener("document:keydown.escape")
+  onEscapeKey() {
+    if (this.selectedRepo()) {
+      this.selectedRepo.set(null);
+    }
+  }
+
+  setViewMode(mode: "catalog" | "benchmarks") {
+    if (this.viewMode() === mode) return;
+    runViewTransition(() => {
+      this.viewMode.set(mode);
+    });
+  }
+
   compareModel(id: string) {
     this.pinnedBenchmarkModelId.set(id);
-    this.viewMode.set("benchmarks");
+    this.setViewMode("benchmarks");
   }
 
   handoffCard(tab: StudioTab, repo: HfRepo) {

@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { SlidingTabIndicatorDirective } from "../../utils/sliding-tab-indicator.directive";
 
 export type VisualizerViewMode = "orbital" | "timeline";
 export type PlaybackSpeed = 0.5 | 1 | 2;
@@ -7,24 +8,28 @@ export type PlaybackSpeed = 0.5 | 1 | 2;
 @Component({
   selector: "app-sak-cycle-toolbar",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SlidingTabIndicatorDirective],
   template: `
     <!-- Unified Controls Toolbar -->
     <div class="flex flex-wrap items-center gap-2 shrink-0">
       <!-- View Mode Segmented Toggle -->
       <div
-        class="inline-flex items-center p-0.5 bg-[#09090B] border border-[#26262C] rounded-lg"
+        sakTabRail
+        [sakTabKey]="viewMode"
+        class="sak-tab-rail inline-flex items-center p-0.5 bg-[#09090B] border border-[#26262C] rounded-lg"
         role="group"
         aria-label="Visualizer layout mode"
       >
+        <span class="sak-tab-pill" aria-hidden="true"></span>
         <button
           type="button"
           data-sound="tab"
+          [attr.data-tab-active]="viewMode === 'orbital'"
           (click)="viewModeChange.emit('orbital')"
           [class]="
             viewMode === 'orbital'
-              ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#1C180E] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-              : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+              ? 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
+              : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
           "
         >
           Orbital
@@ -32,11 +37,12 @@ export type PlaybackSpeed = 0.5 | 1 | 2;
         <button
           type="button"
           data-sound="tab"
+          [attr.data-tab-active]="viewMode === 'timeline'"
           (click)="viewModeChange.emit('timeline')"
           [class]="
             viewMode === 'timeline'
-              ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#1C180E] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-              : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+              ? 'px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
+              : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
           "
         >
           Timeline

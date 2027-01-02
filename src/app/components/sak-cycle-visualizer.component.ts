@@ -10,6 +10,7 @@ import {
   signal,
 } from "@angular/core";
 import { MetallicAudioService } from "../services/metallic-audio.service";
+import { runViewTransition } from "../utils/view-transition";
 import {
   ORBIT_CENTER_X,
   ORBIT_CENTER_Y,
@@ -102,7 +103,7 @@ const PROGRESS_RING_CIRCUMFERENCE = Number((2 * Math.PI * PROGRESS_RING_RADIUS).
           [playbackSpeed]="playbackSpeed()"
           [speeds]="speeds"
           [autoCycling]="autoCycling()"
-          (viewModeChange)="viewMode.set($event)"
+          (viewModeChange)="setViewMode($event)"
           (playbackSpeedChange)="setPlaybackSpeed($event)"
           (toggleAutoCycle)="toggleAutoCycle()"
           (stepStage)="stepStage($event)"
@@ -115,34 +116,38 @@ const PROGRESS_RING_CIRCUMFERENCE = Number((2 * Math.PI * PROGRESS_RING_RADIUS).
         <!-- Interactive Visual Canvas Zone -->
         <div class="lg:col-span-6 p-5 sm:p-6 bg-[#08080A] border-b lg:border-b-0 lg:border-r border-[#222228] flex flex-col justify-between gap-5">
           @if (viewMode() === 'orbital') {
-            <app-sak-cycle-orbital-canvas
-              class="contents"
-              [stages]="stages"
-              [flowArcs]="flowArcs"
-              [activeStage]="activeStage()"
-              [hoveredStageId]="hoveredStageId()"
-              [renderDialAngle]="renderDialAngle()"
-              [rotorTrail]="rotorTrail()"
-              [activeTransitionArc]="activeTransitionArc()"
-              [transitionTick]="transitionTick()"
-              [signalPulse]="signalPulse()"
-              [activeParticles]="activeParticles()"
-              [progressCircumference]="progressCircumference"
-              [progressDashOffset]="progressDashOffset()"
-              (selectStage)="selectStage($event)"
-              (hoverStage)="hoveredStageId.set($event)"
-            ></app-sak-cycle-orbital-canvas>
+            <div class="sak-view-enter">
+              <app-sak-cycle-orbital-canvas
+                class="contents"
+                [stages]="stages"
+                [flowArcs]="flowArcs"
+                [activeStage]="activeStage()"
+                [hoveredStageId]="hoveredStageId()"
+                [renderDialAngle]="renderDialAngle()"
+                [rotorTrail]="rotorTrail()"
+                [activeTransitionArc]="activeTransitionArc()"
+                [transitionTick]="transitionTick()"
+                [signalPulse]="signalPulse()"
+                [activeParticles]="activeParticles()"
+                [progressCircumference]="progressCircumference"
+                [progressDashOffset]="progressDashOffset()"
+                (selectStage)="selectStage($event)"
+                (hoverStage)="hoveredStageId.set($event)"
+              ></app-sak-cycle-orbital-canvas>
+            </div>
           } @else {
-            <app-sak-cycle-timeline-list
-              class="contents"
-              [stages]="stages"
-              [activeStageId]="activeStageId()"
-              [visitedIds]="visitedIds()"
-              [autoCycling]="autoCycling()"
-              [transitionTick]="transitionTick()"
-              [currentIntervalMs]="currentIntervalMs()"
-              (selectStage)="selectStage($event)"
-            ></app-sak-cycle-timeline-list>
+            <div class="sak-view-enter">
+              <app-sak-cycle-timeline-list
+                class="contents"
+                [stages]="stages"
+                [activeStageId]="activeStageId()"
+                [visitedIds]="visitedIds()"
+                [autoCycling]="autoCycling()"
+                [transitionTick]="transitionTick()"
+                [currentIntervalMs]="currentIntervalMs()"
+                (selectStage)="selectStage($event)"
+              ></app-sak-cycle-timeline-list>
+            </div>
           }
 
           <!-- Quick Stage Stepper Strip + Keyboard Hint -->
@@ -460,6 +465,13 @@ export class SakCycleVisualizerComponent implements OnDestroy {
       this.autoCycling.set(true);
       this.restartTimer();
     }
+  }
+
+  setViewMode(mode: VisualizerViewMode): void {
+    if (this.viewMode() === mode) return;
+    runViewTransition(() => {
+      this.viewMode.set(mode);
+    });
   }
 
   setPlaybackSpeed(speed: PlaybackSpeed): void {

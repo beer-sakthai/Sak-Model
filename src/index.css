@@ -4,6 +4,11 @@
   --font-display: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --ease-atelier-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-atelier-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-panel: 320ms;
 }
 
 /* Single Unified SakThai Theme: Gold, Copper, Silver & Dark Black */
@@ -18,6 +23,11 @@
   --silver: #c0c2c9;
   --silver-bright: #ececef;
   --obsidian: #070708;
+  --ease-atelier-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-atelier-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-panel: 320ms;
 }
 
 @layer base {
@@ -43,6 +53,17 @@
   ::selection {
     background-color: var(--accent);
     color: #070708;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-bright);
+    outline-offset: 2px;
   }
 
   h1, h2, h3, .font-display {
@@ -102,30 +123,98 @@
   box-shadow:
     inset 0 1px 0 rgba(236, 236, 239, 0.05),
     0 18px 40px -28px rgba(0, 0, 0, 0.92);
+  transition:
+    border-color var(--dur-fast) var(--ease-atelier-out),
+    box-shadow var(--dur-base) var(--ease-atelier-out);
+}
+
+.atelier-card-gold,
+.atelier-card-silver,
+.atelier-card-copper {
+  position: relative;
+  transition:
+    transform var(--dur-fast) var(--ease-atelier-out),
+    border-color var(--dur-fast) var(--ease-atelier-out),
+    box-shadow var(--dur-base) var(--ease-atelier-out);
 }
 
 .atelier-card-gold {
   border-top: 2px solid #d4af37;
 }
 
+.atelier-card-gold:not(.sak-modal-surface):hover {
+  border-color: rgba(212, 175, 55, 0.42);
+  border-top-color: #e5c158;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(240, 211, 122, 0.14),
+    0 20px 38px -26px rgba(212, 175, 55, 0.24);
+}
+
 .atelier-card-silver {
   border-top: 2px solid #c0c2c9;
+}
+
+.atelier-card-silver:not(.sak-modal-surface):hover {
+  border-color: rgba(192, 194, 201, 0.38);
+  border-top-color: #ececef;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(236, 236, 239, 0.14),
+    0 20px 38px -26px rgba(192, 194, 201, 0.18);
 }
 
 .atelier-card-copper {
   border-top: 2px solid #b87333;
 }
 
+.atelier-card-copper:not(.sak-modal-surface):hover {
+  border-color: rgba(214, 142, 92, 0.42);
+  border-top-color: #d68e5c;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(230, 172, 128, 0.14),
+    0 20px 38px -26px rgba(184, 115, 51, 0.24);
+}
+
+.atelier-card-gold:focus-visible,
+.atelier-card-silver:focus-visible,
+.atelier-card-copper:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
 .gold-btn {
+  position: relative;
   background: linear-gradient(180deg, #e5c158 0%, #d4af37 100%);
   color: #070708;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 8px 22px -12px rgba(212, 175, 55, 0.55);
+  transition:
+    transform var(--dur-fast) var(--ease-atelier-spring),
+    box-shadow var(--dur-fast) var(--ease-atelier-out),
+    filter var(--dur-fast) var(--ease-atelier-out);
 }
 
 .gold-btn:hover:not(:disabled) {
   background: linear-gradient(180deg, #f0d37a 0%, #e5c158 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 12px 26px -10px rgba(212, 175, 55, 0.68);
+}
+
+.gold-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 12px -8px rgba(212, 175, 55, 0.45);
+}
+
+.gold-btn:focus-visible {
+  outline: 2px solid #f0d37a;
+  outline-offset: 2px;
 }
 
 /* Strictly Gold, Silver, Copper & Dark Black Markdown Prose */
@@ -528,14 +617,190 @@
   pointer-events: none;
 }
 
+/* Unified GPU-Composited Atelier Motion System (<= 320ms, transform & opacity) */
+@keyframes sakViewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sakBackdropEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes sakModalSurfaceEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.97) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sakStaggerEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sak-view-enter {
+  animation: sakViewEnter var(--dur-base) var(--ease-atelier-out) both;
+}
+
+.sak-modal-backdrop {
+  animation: sakBackdropEnter var(--dur-fast) var(--ease-atelier-out) both;
+}
+
+.sak-modal-surface {
+  animation: sakModalSurfaceEnter var(--dur-base) var(--ease-atelier-spring) both;
+}
+
+.sak-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 260ms var(--ease-atelier-out),
+    opacity 200ms var(--ease-atelier-out),
+    visibility 0s linear 260ms;
+}
+
+.sak-collapse > .sak-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.sak-collapse.sak-collapse-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 260ms var(--ease-atelier-out),
+    opacity 200ms var(--ease-atelier-out),
+    visibility 0s;
+}
+
+.sak-stagger-item {
+  animation: sakStaggerEnter var(--dur-base) var(--ease-atelier-out) both;
+  animation-delay: min(calc(var(--stagger-index, 0) * 28ms), 160ms);
+}
+
+/* Sliding Metallic Tab & Navigation Indicator */
+.sak-tab-rail {
+  position: relative;
+}
+
+.sak-tab-rail > button {
+  position: relative;
+  z-index: 1;
+}
+
+.sak-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--pill-w, 0px);
+  height: var(--pill-h, 0px);
+  transform: translate3d(var(--pill-x, 0px), var(--pill-y, 0px), 0);
+  opacity: var(--pill-opacity, 0);
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, rgba(35, 31, 21, 0.96) 0%, rgba(24, 21, 15, 0.98) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(240, 211, 122, 0.16),
+    0 6px 16px -10px rgba(212, 175, 55, 0.45);
+  pointer-events: none;
+  transition:
+    transform var(--dur-base) var(--ease-atelier-spring),
+    width var(--dur-base) var(--ease-atelier-spring),
+    height var(--dur-base) var(--ease-atelier-spring),
+    opacity var(--dur-fast) var(--ease-atelier-out);
+  will-change: transform;
+}
+
+.sak-nav-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--pill-w, 0px);
+  height: 2px;
+  transform: translate3d(var(--pill-x, 0px), 0, 0);
+  opacity: var(--pill-opacity, 0);
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #b87333 0%, #e5c158 50%, #d4af37 100%);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.55);
+  pointer-events: none;
+  transition:
+    transform var(--dur-base) var(--ease-atelier-spring),
+    width var(--dur-base) var(--ease-atelier-spring),
+    opacity var(--dur-fast) var(--ease-atelier-out);
+  will-change: transform;
+}
+
+.sak-meter-fill {
+  transition: width var(--dur-panel) var(--ease-atelier-out);
+}
+
+/* Native View Transition API — Fast, Non-Blocking Crossfade */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-atelier-out);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(*) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
   .terminal-glow-badge--active,
   .terminal-glow-dot--pulsing::after,
   .terminal-typewriter-caret,
   .terminal-row-enter,
-  .terminal-token-ribbon-sheen {
+  .terminal-token-ribbon-sheen,
+  .sak-view-enter,
+  .sak-modal-backdrop,
+  .sak-modal-surface,
+  .sak-stagger-item {
     animation: none !important;
+    animation-delay: 0ms !important;
+  }
+
+  .sak-collapse,
+  .sak-collapse.sak-collapse-open,
+  .sak-tab-pill,
+  .sak-nav-indicator,
+  .sak-meter-fill,
+  .atelier-panel,
+  .atelier-card-gold,
+  .atelier-card-silver,
+  .atelier-card-copper,
+  .gold-btn {
+    transition-duration: 0.01ms !important;
+    transform: none !important;
   }
 }
-
-

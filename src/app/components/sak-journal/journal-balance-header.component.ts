@@ -102,33 +102,40 @@ const HEX_RING_POLYGONS = HEX_GRID_RINGS.map((r) => buildHexRing(r));
       </div>
 
       <!-- Expandable Sak Family Origin Story Drawer (Loaded from /assets/aistudio/STORY_885f1e8d.md) -->
-      @if (storyOpen) {
-        <div class="p-5 sm:p-6 rounded-xl bg-[#09090C] border border-[#3B3019] space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#22222A]">
-            <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[#9EA0AA]">
-              <span class="text-[var(--accent-bright)]">Origin Story</span>
-              <span aria-hidden="true">·</span>
-              <span>Beer (Nanthasit Burankum)</span>
-              <span aria-hidden="true">·</span>
-              <span>Cork, Ireland</span>
+      <div
+        class="sak-collapse"
+        [class.sak-collapse-open]="storyOpen"
+        [attr.aria-hidden]="!storyOpen"
+        [attr.inert]="!storyOpen ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-5 sm:p-6 rounded-xl bg-[#09090C] border border-[#3B3019] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#22222A]">
+              <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[#9EA0AA]">
+                <span class="text-[var(--accent-bright)]">Origin Story</span>
+                <span aria-hidden="true">·</span>
+                <span>Beer (Nanthasit Burankum)</span>
+                <span aria-hidden="true">·</span>
+                <span>Cork, Ireland</span>
+              </div>
+              <a
+                [href]="storyAssetPath"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs font-mono text-[var(--accent-secondary)] hover:text-[var(--accent-bright)] underline underline-offset-2 whitespace-nowrap"
+              >
+                Open Source Markdown
+              </a>
             </div>
-            <a
-              [href]="storyAssetPath"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-xs font-mono text-[var(--accent-secondary)] hover:text-[var(--accent-bright)] underline underline-offset-2 whitespace-nowrap"
-            >
-              Open Source Markdown
-            </a>
-          </div>
 
-          @if (storyLoading) {
-            <p class="text-xs font-mono text-[#8E919B] py-4">Loading story...</p>
-          } @else {
-            <div class="prose-atelier max-w-3xl" [innerHTML]="storyMarkdown | markdown"></div>
-          }
+            @if (storyLoading) {
+              <p class="text-xs font-mono text-[#8E919B] py-4">Loading story...</p>
+            } @else {
+              <div class="prose-atelier max-w-3xl" [innerHTML]="storyMarkdown | markdown"></div>
+            }
+          </div>
         </div>
-      }
+      </div>
 
       <!-- 6-Stage Sak Family Selector Grid -->
       <div class="space-y-3 pt-4 border-t border-[#222228]">
@@ -192,17 +199,18 @@ const HEX_RING_POLYGONS = HEX_GRID_RINGS.map((r) => buildHexRing(r));
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          @for (comp of companions; track comp.stage) {
+          @for (comp of companions; track comp.stage; let idx = $index) {
             <button
               type="button"
               data-sound="stage"
               (click)="selectStage.emit(comp.stage)"
+              [style.--stagger-index]="idx"
               [class]="
                 activeStage === comp.stage
-                  ? 'p-3 text-left rounded-xl bg-[#1A160B] border border-[var(--accent)] cursor-pointer transition-colors'
+                  ? 'sak-stagger-item p-3 text-left rounded-xl bg-[#1A160B] border border-[var(--accent)] cursor-pointer transition-all'
                   : stageCount(comp.stage) > 0
-                    ? 'p-3 text-left rounded-xl bg-[#121216] border border-[#4D3D1A] hover:border-[var(--accent)] cursor-pointer transition-colors'
-                    : 'p-3 text-left rounded-xl bg-[#0A0A0D] border border-[#222228] hover:border-[#3A3A44] cursor-pointer transition-colors'
+                    ? 'sak-stagger-item p-3 text-left rounded-xl bg-[#121216] border border-[#4D3D1A] hover:border-[var(--accent)] cursor-pointer transition-all'
+                    : 'sak-stagger-item p-3 text-left rounded-xl bg-[#0A0A0D] border border-[#222228] hover:border-[#3A3A44] cursor-pointer transition-all'
               "
             >
               <div class="flex items-center justify-between text-[11px] font-mono">

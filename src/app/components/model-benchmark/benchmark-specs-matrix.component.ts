@@ -98,7 +98,7 @@ import type { CalibratedModelScore, ModelComparisonSpec } from "../../../types/s
                         <span class="text-[#ECECEF]">{{ m.estimatedQ4Gb }} GB</span>
                         <div class="w-16 h-1 bg-[#222228] rounded-full overflow-hidden">
                           <div
-                            [class]="m.group === 'sakthai' ? 'h-full bg-[var(--accent)]' : 'h-full bg-[var(--accent-secondary-bar)]'"
+                            [class]="m.group === 'sakthai' ? 'h-full bg-[var(--accent)] sak-meter-fill' : 'h-full bg-[var(--accent-secondary-bar)] sak-meter-fill'"
                             [style.width.%]="ramBarPct(m.estimatedQ4Gb)"
                           ></div>
                         </div>

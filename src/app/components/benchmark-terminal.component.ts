@@ -33,6 +33,8 @@ import {
   computeTerminalDiff,
   formatUnifiedDiffText,
 } from "./benchmark-terminal/terminal-diff-panel.component";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "../utils/view-transition";
 
 type TerminalViewMode = "stream" | "diff";
 
@@ -46,7 +48,12 @@ function prefersReducedMotion(): boolean {
 @Component({
   selector: "app-benchmark-terminal",
   standalone: true,
-  imports: [CommonModule, TerminalStreamPanelComponent, TerminalDiffPanelComponent],
+  imports: [
+    CommonModule,
+    TerminalStreamPanelComponent,
+    TerminalDiffPanelComponent,
+    SlidingTabIndicatorDirective,
+  ],
   template: `
     <section class="atelier-panel rounded-2xl overflow-hidden">
       <div class="metallic-hairline"></div>
@@ -82,25 +89,34 @@ function prefersReducedMotion(): boolean {
           }
 
           <!-- Terminal View Switcher: Live Stream | Regression Diff -->
-          <div class="inline-flex items-center gap-0.5 p-0.5 bg-[#0A0A0D] border border-[#26262C] rounded-lg">
+          <div
+            sakTabRail
+            [sakTabKey]="viewMode()"
+            class="sak-tab-rail inline-flex items-center gap-0.5 p-0.5 bg-[#0A0A0D] border border-[#26262C] rounded-lg"
+          >
+            <span class="sak-tab-pill" aria-hidden="true"></span>
             <button
               type="button"
-              (click)="viewMode.set('stream')"
+              data-sound="tab"
+              [attr.data-tab-active]="viewMode() === 'stream'"
+              (click)="setViewMode('stream')"
               [class]="
                 viewMode() === 'stream'
-                  ? 'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
-                  : 'px-2.5 py-1 text-[11px] font-medium rounded text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap'
+                  ? 'px-2.5 py-1 text-[11px] font-semibold rounded text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap'
+                  : 'px-2.5 py-1 text-[11px] font-medium rounded text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap'
               "
             >
               Live Stream ({{ logsSignal().length }})
             </button>
             <button
               type="button"
-              (click)="viewMode.set('diff')"
+              data-sound="tab"
+              [attr.data-tab-active]="viewMode() === 'diff'"
+              (click)="setViewMode('diff')"
               [class]="
                 viewMode() === 'diff'
-                  ? 'px-2.5 py-1 text-[11px] font-semibold rounded bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
-                  : 'px-2.5 py-1 text-[11px] font-medium rounded text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap'
+                  ? 'px-2.5 py-1 text-[11px] font-semibold rounded text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap'
+                  : 'px-2.5 py-1 text-[11px] font-medium rounded text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap'
               "
             >
               Regression Diff ({{ savedRunsSignal().length }})
@@ -209,7 +225,7 @@ function prefersReducedMotion(): boolean {
       <!-- LIVE STREAM MODE -->
       @if (viewMode() === 'stream') {
         <app-terminal-stream-panel
-          class="block"
+          class="block sak-view-enter"
           [levelFilter]="levelFilter()"
           [agentFilter]="agentFilter()"
           [searchTerm]="searchTerm()"
@@ -233,7 +249,7 @@ function prefersReducedMotion(): boolean {
         />
       } @else {
         <app-terminal-diff-panel
-          class="block"
+          class="block sak-view-enter"
           [savedRuns]="savedRunsSignal()"
           [effectiveBaseId]="effectiveBaseId()"
           [effectiveCandId]="effectiveCandId()"
@@ -420,6 +436,13 @@ export class BenchmarkTerminalComponent implements OnChanges, OnDestroy {
     this.stopAnimationLoop();
     if (this.copiedTimer) clearTimeout(this.copiedTimer);
     if (this.diffCopiedTimer) clearTimeout(this.diffCopiedTimer);
+  }
+
+  setViewMode(mode: TerminalViewMode): void {
+    if (this.viewMode() === mode) return;
+    runViewTransition(() => {
+      this.viewMode.set(mode);
+    });
   }
 
   toggleTypewriterMode(): void {

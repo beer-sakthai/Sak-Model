@@ -2,6 +2,7 @@ import { CommonModule } from "@angular/common";
 import { Component, EventEmitter, Input, Output, computed, inject, signal } from "@angular/core";
 import { StudioApiService } from "../services/studio-api.service";
 import { formatBytes } from "../utils/formatters";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
 import type { HouseOfSakBenchmarkResult } from "../../types/studio";
 
 export interface SakthaiMatrixRow {
@@ -147,7 +148,7 @@ const SAKTHAI_MATRIX_BASELINE: SakthaiMatrixRow[] = [
 @Component({
   selector: "app-sakthai-size-matrix",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SlidingTabIndicatorDirective],
   template: `
     <section class="atelier-panel rounded-2xl overflow-hidden">
       <div class="metallic-hairline"></div>
@@ -167,15 +168,21 @@ const SAKTHAI_MATRIX_BASELINE: SakthaiMatrixRow[] = [
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5 shrink-0 max-w-full">
-          <div class="flex items-center gap-0.5 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full">
+          <div
+            sakTabRail
+            [sakTabKey]="tierFilter()"
+            class="sak-tab-rail flex items-center gap-0.5 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full"
+          >
+            <span class="sak-tab-pill" aria-hidden="true"></span>
             @for (tier of tierOptions; track tier.id) {
               <button
                 type="button"
                 (click)="tierFilter.set(tier.id)"
+                [attr.data-tab-active]="tierFilter() === tier.id ? 'true' : null"
                 [class]="
                   tierFilter() === tier.id
-                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                    : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                    ? 'relative z-10 px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                    : 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                 "
               >
                 {{ tier.label }}

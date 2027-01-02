@@ -76,7 +76,7 @@ import type { HouseOfSakAgentId } from "../../../types/studio";
 
       <!-- Undo Delete Recovery Banner -->
       @if (lastDeletedEntry; as deleted) {
-        <div class="px-4 py-2.5 rounded-lg bg-[#14110C] border border-[#4D3D1A] flex items-center justify-between gap-3 text-xs">
+        <div class="sak-view-enter px-4 py-2.5 rounded-lg bg-[#14110C] border border-[#4D3D1A] flex items-center justify-between gap-3 text-xs">
           <span class="text-[#C0C2C9]">
             Removed reflection &ldquo;{{ deleted.title }}&rdquo;.
           </span>
@@ -115,12 +115,13 @@ import type { HouseOfSakAgentId } from "../../../types/studio";
         </div>
       } @else {
         <div class="space-y-3 max-h-[640px] overflow-y-auto pr-1">
-          @for (entry of filteredEntries; track entry.id) {
+          @for (entry of filteredEntries; track entry.id; let idx = $index) {
             <article
+              [style.--stagger-index]="idx"
               [class]="
                 entry.pinned
-                  ? 'p-4 rounded-xl bg-[#0F0E0B] border border-[#4D3D1A] transition-colors space-y-2.5'
-                  : 'p-4 rounded-xl bg-[#0A0A0D] border border-[#222228] hover:border-[#3A3A44] transition-colors space-y-2.5'
+                  ? 'sak-stagger-item p-4 rounded-xl bg-[#0F0E0B] border border-[#4D3D1A] transition-colors space-y-2.5'
+                  : 'sak-stagger-item p-4 rounded-xl bg-[#0A0A0D] border border-[#222228] hover:border-[#3A3A44] transition-colors space-y-2.5'
               "
             >
               <!-- Clean Unboxed Metadata Line -->

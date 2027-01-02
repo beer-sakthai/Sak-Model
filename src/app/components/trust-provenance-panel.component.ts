@@ -15,7 +15,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rounded-xl bg-[#0D0E12] border border-[#363946] overflow-hidden">
+    <div class="sak-modal-surface rounded-xl bg-[#0D0E12] border border-[#363946] overflow-hidden">
       <!-- Expansion Header Bar -->
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#12131A]">
         <div class="space-y-0.5">
@@ -53,11 +53,15 @@ import {
       </div>
 
       <!-- Expandable Provenance & Cryptographic Verification Body -->
-      @if (expanded()) {
-        <div
-          id="trustProvenanceExpansionBody"
-          class="p-4 sm:p-5 border-t border-[#262834] bg-[#090A0D] space-y-5"
-        >
+      <div
+        id="trustProvenanceExpansionBody"
+        class="sak-collapse"
+        [class.sak-collapse-open]="expanded()"
+        [attr.aria-hidden]="!expanded()"
+        [attr.inert]="!expanded() ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-4 sm:p-5 border-t border-[#262834] bg-[#090A0D] space-y-5">
           <!-- Artifact Selector & Verification Mode -->
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div class="md:col-span-8 space-y-2">
@@ -336,8 +340,9 @@ import {
               Send Provenance to Chat
             </button>
           </div>
+          </div>
         </div>
-      }
+      </div>
     </div>
   `,
 })

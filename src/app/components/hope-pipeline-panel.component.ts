@@ -16,7 +16,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rounded-xl bg-[#0D0D11] border border-[#343642] overflow-hidden">
+    <div class="sak-modal-surface rounded-xl bg-[#0D0D11] border border-[#343642] overflow-hidden">
       <!-- Expansion Header Bar -->
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#121218]">
         <div class="space-y-0.5">
@@ -48,11 +48,15 @@ import {
       </div>
 
       <!-- Expandable Interactive Workbench Body -->
-      @if (expanded()) {
-        <div
-          id="hopePipelineExpansionBody"
-          class="p-4 sm:p-5 border-t border-[#24242E] bg-[#09090C] space-y-5"
-        >
+      <div
+        id="hopePipelineExpansionBody"
+        class="sak-collapse"
+        [class.sak-collapse-open]="expanded()"
+        [attr.aria-hidden]="!expanded()"
+        [attr.inert]="!expanded() ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-4 sm:p-5 border-t border-[#24242E] bg-[#09090C] space-y-5">
           <!-- Zero-Shot Pipeline Selector -->
           <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -293,8 +297,9 @@ import {
               Send Pipeline to Chat
             </button>
           </div>
+          </div>
         </div>
-      }
+      </div>
     </div>
   `,
 })
@@ -329,10 +334,10 @@ export class HopePipelinePanelComponent {
   );
 
   stageBarColor(index: number): string {
-    if (index === 0) return "h-full bg-[#8E919B]";
-    if (index === 1) return "h-full bg-[#D2D4DC]";
-    if (index === 2) return "h-full bg-[#E5C158]";
-    return "h-full bg-[#B87333]";
+    if (index === 0) return "h-full bg-[#8E919B] sak-meter-fill";
+    if (index === 1) return "h-full bg-[#D2D4DC] sak-meter-fill";
+    if (index === 2) return "h-full bg-[#E5C158] sak-meter-fill";
+    return "h-full bg-[#B87333] sak-meter-fill";
   }
 
   resetDefaults(): void {

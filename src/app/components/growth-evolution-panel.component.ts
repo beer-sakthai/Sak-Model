@@ -18,7 +18,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rounded-xl bg-[#100D0B] border border-[#3E2A1E] overflow-hidden">
+    <div class="sak-modal-surface rounded-xl bg-[#100D0B] border border-[#3E2A1E] overflow-hidden">
       <!-- Expansion Header Bar -->
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#16110D]">
         <div class="space-y-0.5">
@@ -56,11 +56,15 @@ import {
       </div>
 
       <!-- Expandable Autonomous Skill Acquisition & Recursive Self-Play Body -->
-      @if (expanded()) {
-        <div
-          id="growthEvolutionExpansionBody"
-          class="p-4 sm:p-5 border-t border-[#2E2017] bg-[#0B0908] space-y-5"
-        >
+      <div
+        id="growthEvolutionExpansionBody"
+        class="sak-collapse"
+        [class.sak-collapse-open]="expanded()"
+        [attr.aria-hidden]="!expanded()"
+        [attr.inert]="!expanded() ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-4 sm:p-5 border-t border-[#2E2017] bg-[#0B0908] space-y-5">
           <!-- Downstream Domain Selector -->
           <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -345,8 +349,9 @@ import {
               Send Growth Plan to Chat
             </button>
           </div>
+          </div>
         </div>
-      }
+      </div>
     </div>
   `,
 })

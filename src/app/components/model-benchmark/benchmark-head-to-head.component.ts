@@ -98,7 +98,7 @@ export interface H2hSampleItem {
           <button
             type="submit"
             [disabled]="running"
-            class="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50"
+            class="gold-btn inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-lg transition-all cursor-pointer disabled:opacity-50"
           >
             {{ running ? 'Scoring Both Outputs...' : 'Judge Head-to-Head' }}
           </button>
@@ -132,8 +132,8 @@ export interface H2hSampleItem {
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            @for (metric of h2hMetrics(res); track metric.label) {
-              <div class="p-4 bg-[#141418] border border-[#26262C] rounded-lg space-y-2.5">
+            @for (metric of h2hMetrics(res); track metric.label; let idx = $index) {
+              <div class="sak-stagger-item p-4 bg-[#141418] border border-[#26262C] rounded-lg space-y-2.5" [style.--stagger-index]="idx">
                 <p class="text-xs font-medium text-[#ECECEF]">{{ metric.label }}</p>
                 <div class="space-y-1.5 font-mono text-xs tabular-nums">
                   <div class="flex justify-between">
@@ -141,14 +141,14 @@ export interface H2hSampleItem {
                     <span class="font-semibold text-[#ECECEF]">{{ metric.s }}%</span>
                   </div>
                   <div class="h-1.5 bg-[#222228] rounded-full overflow-hidden">
-                    <div class="h-full bg-[var(--accent)]" [style.width.%]="clampBar(metric.s)"></div>
+                    <div class="h-full bg-[var(--accent)] sak-meter-fill" [style.width.%]="clampBar(metric.s)"></div>
                   </div>
                   <div class="flex justify-between pt-1">
                     <span class="text-[var(--accent-secondary)]">Baseline</span>
                     <span class="font-semibold text-[#B5B7C0]">{{ metric.b }}%</span>
                   </div>
                   <div class="h-1.5 bg-[#222228] rounded-full overflow-hidden">
-                    <div class="h-full bg-[var(--accent-secondary-bar)]" [style.width.%]="clampBar(metric.b)"></div>
+                    <div class="h-full bg-[var(--accent-secondary-bar)] sak-meter-fill" [style.width.%]="clampBar(metric.b)"></div>
                   </div>
                 </div>
                 <p

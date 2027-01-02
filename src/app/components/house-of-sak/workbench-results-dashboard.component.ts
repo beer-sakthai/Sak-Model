@@ -22,7 +22,7 @@ import {
   template: `
     <!-- 4-Card Executive Telemetry Strip -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+      <div class="sak-stagger-item bg-[#0F0F12] border border-[#26262C] rounded-xl p-5" style="--stagger-index: 0">
         <p class="text-xs text-[#8E919B]">Mean Agent Accuracy</p>
         <div class="flex items-baseline gap-2 mt-1">
           <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums">
@@ -43,7 +43,7 @@ import {
         </p>
       </div>
 
-      <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+      <div class="sak-stagger-item bg-[#0F0F12] border border-[#26262C] rounded-xl p-5" style="--stagger-index: 1">
         <p class="text-xs text-[#8E919B]">P50 / P95 Latency</p>
         <div class="flex items-baseline gap-2 mt-1">
           <p class="font-mono text-2xl font-semibold text-[#ECECEF] tabular-nums">
@@ -62,7 +62,7 @@ import {
         </p>
       </div>
 
-      <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+      <div class="sak-stagger-item bg-[#0F0F12] border border-[#26262C] rounded-xl p-5" style="--stagger-index: 2">
         <p class="text-xs text-[#8E919B]">Pass Rate (≥ {{ result.passThreshold }}%)</p>
         <p class="font-mono text-2xl font-semibold text-[var(--accent-bright)] tabular-nums mt-1">
           {{ result.summary.sakthaiPassRate }}%
@@ -72,7 +72,7 @@ import {
         </p>
       </div>
 
-      <div class="bg-[#0F0F12] border border-[#26262C] rounded-xl p-5">
+      <div class="sak-stagger-item bg-[#0F0F12] border border-[#26262C] rounded-xl p-5" style="--stagger-index: 3">
         <p class="text-xs text-[#8E919B]">Strongest Agent Lane</p>
         <p class="font-display text-2xl font-semibold text-[#ECECEF] capitalize mt-1">
           {{ result.summary.topAgent }}
@@ -104,8 +104,8 @@ import {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          @for (row of result.byAgent; track row.agent) {
-            <div class="p-4 bg-[#141418] border border-[#26262C] rounded-xl space-y-3">
+          @for (row of result.byAgent; track row.agent; let idx = $index) {
+            <div class="sak-stagger-item p-4 bg-[#141418] border border-[#26262C] rounded-xl space-y-3" [style.--stagger-index]="idx">
               <div class="flex items-baseline justify-between gap-2">
                 <div>
                   <h3 class="text-sm font-semibold text-[#ECECEF] capitalize">{{ row.agent }}</h3>
@@ -130,7 +130,7 @@ import {
                 </div>
                 <div class="h-1.5 bg-[#222228] rounded-full overflow-hidden">
                   <div
-                    class="h-full bg-[var(--accent)]"
+                    class="h-full bg-[var(--accent)] sak-meter-fill"
                     [style.width.%]="clampPct(row.sakthaiAvgAccuracy)"
                   ></div>
                 </div>
@@ -141,7 +141,7 @@ import {
                 </div>
                 <div class="h-1.5 bg-[#222228] rounded-full overflow-hidden">
                   <div
-                    class="h-full bg-[var(--accent-secondary-bar)]"
+                    class="h-full bg-[var(--accent-secondary-bar)] sak-meter-fill"
                     [style.width.%]="clampPct(row.baselineAvgAccuracy)"
                   ></div>
                 </div>

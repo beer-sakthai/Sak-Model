@@ -21,22 +21,23 @@ import {
   type JoyPersonaWeights,
   type JoyRlPolicyId,
 } from "../utils/joy-creative-rl";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
 
 @Component({
   selector: "app-joy-rl-modal",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SlidingTabIndicatorDirective],
   template: `
     @if (open) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/84 backdrop-blur-md overflow-y-auto"
+        class="sak-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/84 backdrop-blur-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="joyRlModalTitle"
         (click)="onBackdropClick($event)"
       >
         <div
-          class="atelier-panel atelier-card-gold w-full max-w-5xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_72px_-20px_rgba(0,0,0,0.96)]"
+          class="sak-modal-surface atelier-panel atelier-card-gold w-full max-w-5xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_72px_-20px_rgba(0,0,0,0.96)]"
           (click)="$event.stopPropagation()"
         >
           <div class="metallic-hairline"></div>
@@ -75,19 +76,23 @@ import {
             <!-- Segmented Tab Bar -->
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div
-                class="inline-flex items-center gap-1 p-1 bg-[#09090B] border border-[#2B2518] rounded-lg"
+                sakTabRail
+                [sakTabKey]="activeTab()"
+                class="sak-tab-rail inline-flex items-center gap-1 p-1 bg-[#09090B] border border-[#2B2518] rounded-lg"
                 role="tablist"
                 aria-label="Joy RL lab sections"
               >
+                <span class="sak-tab-pill" aria-hidden="true"></span>
                 <button
                   type="button"
                   role="tab"
                   [attr.aria-selected]="activeTab() === 'rl-policies'"
+                  [attr.data-tab-active]="activeTab() === 'rl-policies' ? 'true' : null"
                   (click)="activeTab.set('rl-policies')"
                   [class]="
                     activeTab() === 'rl-policies'
-                      ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#211C0F] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                      : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                      ? 'relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                   "
                 >
                   Creative RL Policies
@@ -96,11 +101,12 @@ import {
                   type="button"
                   role="tab"
                   [attr.aria-selected]="activeTab() === 'persona-weights'"
+                  [attr.data-tab-active]="activeTab() === 'persona-weights' ? 'true' : null"
                   (click)="activeTab.set('persona-weights')"
                   [class]="
                     activeTab() === 'persona-weights'
-                      ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#211C0F] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                      : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                      ? 'relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                   "
                 >
                   Expressive Persona Weights
@@ -152,7 +158,7 @@ import {
 
             @if (activeTab() === 'rl-policies') {
               <!-- TAB 1: CREATIVE RL POLICIES & KL PENALTY -->
-              <div class="space-y-4">
+              <div class="space-y-4 sak-view-enter">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 class="font-display text-base font-semibold text-[#ECECEF]">
@@ -286,7 +292,7 @@ import {
               </div>
             } @else {
               <!-- TAB 2: EXPRESSIVE PERSONA WEIGHTS & ADAPTER MERGE MANIFEST -->
-              <div class="space-y-5">
+              <div class="space-y-5 sak-view-enter">
                 <!-- Quick Persona Presets -->
                 <div class="space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -494,10 +500,10 @@ export class JoyRlModalComponent {
   }
 
   shareBarColor(index: number): string {
-    if (index === 0) return "h-full bg-[#E5C158]";
-    if (index === 1) return "h-full bg-[#D68E5C]";
-    if (index === 2) return "h-full bg-[#C0C2C9]";
-    return "h-full bg-[#8F7321]";
+    if (index === 0) return "h-full bg-[#E5C158] sak-meter-fill";
+    if (index === 1) return "h-full bg-[#D68E5C] sak-meter-fill";
+    if (index === 2) return "h-full bg-[#C0C2C9] sak-meter-fill";
+    return "h-full bg-[#8F7321] sak-meter-fill";
   }
 
   resetDefaults(): void {

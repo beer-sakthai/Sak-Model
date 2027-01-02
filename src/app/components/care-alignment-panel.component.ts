@@ -16,7 +16,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rounded-xl bg-[#0F0C0A] border border-[#422D1C] overflow-hidden">
+    <div class="sak-modal-surface rounded-xl bg-[#0F0C0A] border border-[#422D1C] overflow-hidden">
       <!-- Expansion Header Bar -->
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#15110E]">
         <div class="space-y-0.5">
@@ -48,11 +48,15 @@ import {
       </div>
 
       <!-- Expandable Alignment & Bias Workbench Body -->
-      @if (expanded()) {
-        <div
-          id="careAlignmentExpansionBody"
-          class="p-4 sm:p-5 border-t border-[#2E2116] bg-[#0A0807] space-y-5"
-        >
+      <div
+        id="careAlignmentExpansionBody"
+        class="sak-collapse"
+        [class.sak-collapse-open]="expanded()"
+        [attr.aria-hidden]="!expanded()"
+        [attr.inert]="!expanded() ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-4 sm:p-5 border-t border-[#2E2116] bg-[#0A0807] space-y-5">
           <!-- Alignment Fine-Tuning Recipe Selector -->
           <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -199,7 +203,7 @@ import {
                     </div>
                     <div class="h-1.5 w-full rounded-full bg-[#221A14] overflow-hidden" aria-hidden="true">
                       <div
-                        class="h-full bg-[#D68E5C]"
+                        class="h-full bg-[#D68E5C] sak-meter-fill"
                         [style.width.%]="dim.scorePct"
                       ></div>
                     </div>
@@ -289,8 +293,9 @@ import {
               Send Audit to Chat
             </button>
           </div>
+          </div>
         </div>
-      }
+      </div>
     </div>
   `,
 })

@@ -19,6 +19,8 @@ import type { LatencySparklinePoint } from "./latency-sparkline.component";
 import { WorkbenchCaseEditorComponent } from "./house-of-sak/workbench-case-editor.component";
 import { WorkbenchResultsDashboardComponent } from "./house-of-sak/workbench-results-dashboard.component";
 import { WorkbenchHistoryDiffComponent } from "./house-of-sak/workbench-history-diff.component";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "../utils/view-transition";
 import {
   DEFAULT_HOUSE_OF_SAK_TEST_CASES,
   HOUSE_OF_SAK_AGENT_META,
@@ -48,6 +50,7 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
     WorkbenchCaseEditorComponent,
     WorkbenchResultsDashboardComponent,
     WorkbenchHistoryDiffComponent,
+    SlidingTabIndicatorDirective,
   ],
   template: `
     <div class="space-y-8">
@@ -66,25 +69,32 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
             </p>
           </div>
 
-          <div class="inline-flex items-center gap-1 p-1 bg-[#0B0B0D] border border-[#26262C] rounded-lg shrink-0 self-start lg:self-center">
+          <div
+            sakTabRail
+            [sakTabKey]="workbenchMode()"
+            class="sak-tab-rail inline-flex items-center gap-1 p-1 bg-[#0B0B0D] border border-[#26262C] rounded-lg shrink-0 self-start lg:self-center"
+          >
+            <span class="sak-tab-pill" aria-hidden="true"></span>
             <button
               type="button"
-              (click)="workbenchMode.set('agents')"
+              (click)="setWorkbenchMode('agents')"
+              [attr.data-tab-active]="workbenchMode() === 'agents' ? 'true' : null"
               [class]="
                 workbenchMode() === 'agents'
-                  ? 'px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                  : 'px-3.5 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                  ? 'relative z-10 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-[var(--accent-bright)]'
+                  : 'relative z-10 px-3.5 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
               "
             >
               House of Sak Agents
             </button>
             <button
               type="button"
-              (click)="workbenchMode.set('specs')"
+              (click)="setWorkbenchMode('specs')"
+              [attr.data-tab-active]="workbenchMode() === 'specs' ? 'true' : null"
               [class]="
                 workbenchMode() === 'specs'
-                  ? 'px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer bg-[#232329] text-[var(--accent-bright)]'
-                  : 'px-3.5 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                  ? 'relative z-10 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer text-[var(--accent-bright)]'
+                  : 'relative z-10 px-3.5 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
               "
             >
               Hub Specs &amp; Cohort
@@ -163,12 +173,13 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
                   type="button"
                   (click)="toggleAgent(ag.id)"
                   [title]="ag.domain"
+                  [style.--stagger-index]="idx"
                   [class]="
                     activeStreamStage() === ag.id
-                      ? 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#1B1810] border-[var(--accent-bright)]'
+                      ? 'sak-stagger-item p-3 text-left rounded-lg border transition-all cursor-pointer bg-[#1B1810] border-[var(--accent-bright)]'
                       : selectedAgents().includes(ag.id)
-                        ? 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#141418] border-[var(--accent-deep)] hover:border-[var(--accent)]'
-                        : 'p-3 text-left rounded-lg border transition-colors cursor-pointer bg-[#0B0B0E] border-[#222228] opacity-60 hover:opacity-100'
+                        ? 'sak-stagger-item p-3 text-left rounded-lg border transition-all cursor-pointer bg-[#141418] border-[var(--accent-deep)] hover:border-[var(--accent)]'
+                        : 'sak-stagger-item p-3 text-left rounded-lg border transition-all cursor-pointer bg-[#0B0B0E] border-[#222228] opacity-60 hover:opacity-100'
                   "
                 >
                   <div class="flex items-center justify-between gap-1 text-[11px] font-mono tabular-nums">
@@ -238,7 +249,7 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
                   type="button"
                   (click)="runSuite()"
                   [disabled]="activeCases().length === 0"
-                  class="px-5 py-2 text-xs font-semibold text-[#070708] bg-[var(--accent)] rounded-lg hover:bg-[var(--accent-bright)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  class="gold-btn px-5 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 >
                   Run Agent Benchmark ({{ activeCases().length }} Cases)
                 </button>
@@ -255,12 +266,13 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
       </section>
 
       @if (workbenchMode() === 'specs') {
-        <app-model-benchmark [hubModels]="hubModels"></app-model-benchmark>
+        <app-model-benchmark class="block sak-view-enter" [hubModels]="hubModels"></app-model-benchmark>
       } @else {
+        <div class="space-y-8 sak-view-enter">
         <!-- Live SSE Execution Terminal Debugger -->
         @if (showTerminal()) {
           <app-benchmark-terminal
-            class="block"
+            class="block sak-view-enter"
             [logs]="terminalLogs()"
             [streaming]="running()"
             [activeModel]="shortModel(sakthaiModel)"
@@ -272,16 +284,23 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
         }
 
         <!-- Collapsible Test Case & Local Latency Editor -->
-        @if (showCaseEditor()) {
-          <app-workbench-case-editor
-            class="block"
-            [testCases]="testCases()"
-            [agentMeta]="agentMeta"
-            (addCase)="addCustomCase()"
-            (removeCase)="removeCase($event)"
-            (resetDefaults)="resetDefaultCases()"
-          ></app-workbench-case-editor>
-        }
+        <div
+          class="sak-collapse"
+          [class.sak-collapse-open]="showCaseEditor()"
+          [attr.aria-hidden]="!showCaseEditor()"
+          [attr.inert]="!showCaseEditor() ? '' : null"
+        >
+          <div class="sak-collapse-inner">
+            <app-workbench-case-editor
+              class="block"
+              [testCases]="testCases()"
+              [agentMeta]="agentMeta"
+              (addCase)="addCustomCase()"
+              (removeCase)="removeCase($event)"
+              (resetDefaults)="resetDefaultCases()"
+            ></app-workbench-case-editor>
+          </div>
+        </div>
 
         <!-- Comparative SakThai GGUF Size Matrix (Speed vs Accuracy) -->
         <app-sakthai-size-matrix
@@ -341,6 +360,7 @@ const HISTORY_STORAGE_KEY = "sakthai_house_of_sak_bench_history_v1";
             (clearHistory)="clearHistory()"
           ></app-workbench-history-diff>
         }
+        </div>
       }
     </div>
   `,
@@ -491,6 +511,13 @@ export class HouseOfSakWorkbenchComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.benchController?.abort();
+  }
+
+  setWorkbenchMode(mode: "agents" | "specs") {
+    if (this.workbenchMode() === mode) return;
+    runViewTransition(() => {
+      this.workbenchMode.set(mode);
+    });
   }
 
   handleMatrixModelSelect(model: { id: string; repoId: string; name: string }) {

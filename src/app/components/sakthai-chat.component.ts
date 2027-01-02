@@ -12,6 +12,8 @@ import {
 import { SakCycleVisualizerComponent } from "./sak-cycle-visualizer.component";
 import { SakthaiArenaComponent } from "./sakthai-arena.component";
 import { SakCycleJournalComponent } from "./sak-cycle-journal.component";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "../utils/view-transition";
 import type { HouseOfSakAgentId, SakthaiChatMessage, StudioTab } from "../../types/studio";
 
 interface PersonaOption {
@@ -74,6 +76,7 @@ const STARTER_PROMPTS = [
     SakCycleVisualizerComponent,
     SakthaiArenaComponent,
     SakCycleJournalComponent,
+    SlidingTabIndicatorDirective,
   ],
   template: `
     <section class="space-y-8">
@@ -108,7 +111,7 @@ const STARTER_PROMPTS = [
                   </div>
                   <div class="h-1.5 rounded-full bg-[#1C1C22] overflow-hidden">
                     <div
-                      class="h-full bg-[var(--accent)] transition-all duration-300"
+                      class="h-full bg-[var(--accent)] sak-meter-fill"
                       [style.width.%]="recommendedModel()!.download!.percent"
                     ></div>
                   </div>
@@ -204,36 +207,47 @@ const STARTER_PROMPTS = [
 
       <!-- Atelier Sub-Workspace Switcher: Live Chat | Dual GGUF Arena | Sak Cycle Journal -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1">
-        <div class="flex items-center gap-1 p-1 bg-[#0C0C0F] border border-[#24242C] rounded-xl overflow-x-auto max-w-full">
+        <div
+          sakTabRail
+          [sakTabKey]="atelierMode()"
+          class="sak-tab-rail flex items-center gap-1 p-1 bg-[#0C0C0F] border border-[#24242C] rounded-xl overflow-x-auto max-w-full"
+        >
+          <span class="sak-tab-pill" aria-hidden="true"></span>
           <button
             type="button"
-            (click)="atelierMode.set('chat')"
+            data-sound="tab"
+            [attr.data-tab-active]="atelierMode() === 'chat'"
+            (click)="setAtelierMode('chat')"
             [class]="
               atelierMode() === 'chat'
-                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
             "
           >
             Live Chat &amp; Flow
           </button>
           <button
             type="button"
-            (click)="atelierMode.set('arena')"
+            data-sound="tab"
+            [attr.data-tab-active]="atelierMode() === 'arena'"
+            (click)="setAtelierMode('arena')"
             [class]="
               atelierMode() === 'arena'
-                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
             "
           >
             Dual GGUF Arena
           </button>
           <button
             type="button"
-            (click)="atelierMode.set('journal')"
+            data-sound="tab"
+            [attr.data-tab-active]="atelierMode() === 'journal'"
+            (click)="setAtelierMode('journal')"
             [class]="
               atelierMode() === 'journal'
-                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-[#1F1C14] border border-[#4D3D1A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                ? 'px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
+                : 'px-3.5 sm:px-4 py-2 text-xs font-medium rounded-lg text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0'
             "
           >
             Sak Cycle Journal
@@ -243,20 +257,25 @@ const STARTER_PROMPTS = [
         <button
           type="button"
           (click)="openTour.emit()"
-          class="self-start sm:self-center text-xs font-mono text-[#9EA0AA] hover:text-[var(--accent-bright)] cursor-pointer whitespace-nowrap"
+          class="self-start sm:self-center text-xs font-mono text-[#9EA0AA] hover:text-[var(--accent-bright)] transition-colors cursor-pointer whitespace-nowrap"
         >
           Guided Welcome Tour →
         </button>
       </div>
 
       @if (atelierMode() === 'arena') {
-        <app-sakthai-arena (openTab)="openTab.emit($event)"></app-sakthai-arena>
+        <app-sakthai-arena
+          class="block sak-view-enter"
+          (openTab)="openTab.emit($event)"
+        ></app-sakthai-arena>
       } @else if (atelierMode() === 'journal') {
         <app-sak-cycle-journal
+          class="block sak-view-enter"
           [initialStage]="journalStageHandoff()"
           (reflectWithSakthai)="handleJournalReflection($event)"
         ></app-sak-cycle-journal>
       } @else {
+      <div class="space-y-8 sak-view-enter">
       <!-- Interactive 6-Stage Sak Cycle Visualizer with Animated State Transitions -->
       <app-sak-cycle-visualizer
         [selectedStageId]="selectedPersona()"
@@ -494,6 +513,7 @@ const STARTER_PROMPTS = [
           </form>
         </div>
       </div>
+      </div>
       }
     </section>
   `,
@@ -539,10 +559,17 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
     this.streamController?.abort();
   }
 
+  setAtelierMode(mode: "chat" | "arena" | "journal") {
+    if (this.atelierMode() === mode) return;
+    runViewTransition(() => {
+      this.atelierMode.set(mode);
+    });
+  }
+
   handleJournalReflection(event: { stage: HouseOfSakAgentId; prompt: string }) {
     this.selectedPersona.set(event.stage);
     this.draftInput.set(event.prompt);
-    this.atelierMode.set("chat");
+    this.setAtelierMode("chat");
   }
 
   handleFlowStageSelected(stage: SakCycleStageDetail) {
@@ -562,7 +589,7 @@ export class SakthaiChatComponent implements OnInit, OnDestroy {
   handleVisualizerJournal(stage: SakCycleStageDetail) {
     this.selectedPersona.set(stage.id);
     this.journalStageHandoff.set(stage.id);
-    this.atelierMode.set("journal");
+    this.setAtelierMode("journal");
   }
 
   async quickDownloadRecommended() {

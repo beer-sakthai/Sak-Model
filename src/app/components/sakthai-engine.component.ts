@@ -5,12 +5,13 @@ import { MetallicAudioService } from "../services/metallic-audio.service";
 import { formatBytes } from "../utils/formatters";
 import { resolveAssetUrl } from "../utils/asset-url";
 import { SakthaiSizeMatrixComponent } from "./sakthai-size-matrix.component";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
 import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
 @Component({
   selector: "app-sakthai-engine",
   standalone: true,
-  imports: [CommonModule, SakthaiSizeMatrixComponent],
+  imports: [CommonModule, SakthaiSizeMatrixComponent, SlidingTabIndicatorDirective],
   template: `
     <section class="space-y-8">
       <!-- Architectural Model Engine Banner -->
@@ -89,7 +90,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
       <!-- 4-Column Tri-Metal Runtime Telemetry Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="atelier-panel atelier-card-gold p-5 rounded-xl space-y-1.5">
+        <div class="atelier-panel atelier-card-gold sak-stagger-item p-5 rounded-xl space-y-1.5" style="--stagger-index: 0">
           <p class="text-xs text-[#8E919B]">Active SakThai Runtime</p>
           <p class="text-base font-semibold text-[var(--accent-bright)] truncate">
             {{ status()?.activeModelName || 'None loaded' }}
@@ -99,7 +100,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="atelier-panel atelier-card-silver p-5 rounded-xl space-y-1.5">
+        <div class="atelier-panel atelier-card-silver sak-stagger-item p-5 rounded-xl space-y-1.5" style="--stagger-index: 1">
           <p class="text-xs text-[#8E919B]">Downloaded Weights</p>
           <p class="text-2xl font-mono font-semibold text-[#ECECEF] tabular-nums">
             {{ downloadedCount() }} / {{ models().length }}
@@ -109,7 +110,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="atelier-panel atelier-card-silver p-5 rounded-xl space-y-1.5">
+        <div class="atelier-panel atelier-card-silver sak-stagger-item p-5 rounded-xl space-y-1.5" style="--stagger-index: 2">
           <p class="text-xs text-[#8E919B]">Server Memory</p>
           <p class="text-2xl font-mono font-semibold text-[#ECECEF] tabular-nums">
             {{ status()?.system?.freeMemGb ?? '—' }} GB
@@ -119,7 +120,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
           </p>
         </div>
 
-        <div class="atelier-panel atelier-card-copper p-5 rounded-xl space-y-1.5">
+        <div class="atelier-panel atelier-card-copper sak-stagger-item p-5 rounded-xl space-y-1.5" style="--stagger-index: 3">
           <p class="text-xs text-[#8E919B]">Execution Policy</p>
           <p class="text-base font-semibold text-[#ECECEF]">SakThai-Only Local</p>
           <p class="text-xs font-mono text-[var(--accent-secondary)]">
@@ -147,15 +148,21 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
             </p>
           </div>
 
-          <div class="flex items-center gap-1 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full shrink-0">
+          <div
+            sakTabRail
+            [sakTabKey]="hardwarePreset()"
+            class="sak-tab-rail flex items-center gap-1 p-1 bg-[#0A0A0D] border border-[#26262C] rounded-lg overflow-x-auto max-w-full shrink-0"
+          >
+            <span class="sak-tab-pill" aria-hidden="true"></span>
             @for (preset of hardwarePresets; track preset.id) {
               <button
                 type="button"
                 (click)="hardwarePreset.set(preset.id)"
+                [attr.data-tab-active]="hardwarePreset() === preset.id ? 'true' : null"
                 [class]="
                   hardwarePreset() === preset.id
-                    ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                    : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                    ? 'relative z-10 px-3 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                    : 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                 "
               >
                 {{ preset.label }}
@@ -191,8 +198,8 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
         <!-- Per-Model Fit Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          @for (item of advisorModels(); track item.model.id) {
-            <div class="p-3.5 rounded-xl bg-[#0A0A0D] border border-[#222228] space-y-2.5">
+          @for (item of advisorModels(); track item.model.id; let idx = $index) {
+            <div class="sak-stagger-item p-3.5 rounded-xl bg-[#0A0A0D] border border-[#222228] space-y-2.5" [style.--stagger-index]="idx">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <p class="text-xs font-semibold text-[#ECECEF] truncate">{{ item.model.name }}</p>
@@ -220,10 +227,10 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                   <div
                     [class]="
                       item.verdict === 'optimal'
-                        ? 'h-full bg-[var(--accent)]'
+                        ? 'h-full bg-[var(--accent)] sak-meter-fill'
                         : item.verdict === 'tight'
-                          ? 'h-full bg-[#C0C2C9]'
-                          : 'h-full bg-[var(--accent-secondary-bar)]'
+                          ? 'h-full bg-[#C0C2C9] sak-meter-fill'
+                          : 'h-full bg-[var(--accent-secondary-bar)] sak-meter-fill'
                     "
                     [style.width.%]="item.barPct"
                   ></div>
@@ -247,15 +254,21 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
       <!-- Filter Bar -->
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="inline-flex items-center gap-1 p-1 bg-[#101014] border border-[#26262C] rounded-lg">
+        <div
+          sakTabRail
+          [sakTabKey]="activeFilter()"
+          class="sak-tab-rail inline-flex items-center gap-1 p-1 bg-[#101014] border border-[#26262C] rounded-lg"
+        >
+          <span class="sak-tab-pill" aria-hidden="true"></span>
           @for (f of filters; track f.id) {
             <button
               type="button"
               (click)="activeFilter.set(f.id)"
+              [attr.data-tab-active]="activeFilter() === f.id ? 'true' : null"
               [class]="
                 activeFilter() === f.id
-                  ? 'px-3.5 py-1.5 text-xs font-medium rounded-md bg-[#23232A] text-[#ECECEF] transition-colors cursor-pointer whitespace-nowrap'
-                  : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] transition-colors cursor-pointer whitespace-nowrap'
+                  ? 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#ECECEF] transition-colors cursor-pointer whitespace-nowrap'
+                  : 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] transition-colors cursor-pointer whitespace-nowrap'
               "
             >
               {{ f.label }}
@@ -269,14 +282,15 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
 
       <!-- Official SakThai GGUF Catalog Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        @for (model of filteredModels(); track model.id) {
+        @for (model of filteredModels(); track model.id; let idx = $index) {
           <article
+            [style.--stagger-index]="idx"
             [class]="
               model.active
-                ? 'atelier-panel atelier-card-gold p-6 rounded-2xl border-[var(--accent)] flex flex-col justify-between gap-5 transition-colors'
+                ? 'atelier-panel atelier-card-gold sak-stagger-item p-6 rounded-2xl border-[var(--accent)] flex flex-col justify-between gap-5 transition-colors'
                 : model.recommended
-                  ? 'atelier-panel atelier-card-copper p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
-                  : 'atelier-panel atelier-card-silver p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
+                  ? 'atelier-panel atelier-card-copper sak-stagger-item p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
+                  : 'atelier-panel atelier-card-silver sak-stagger-item p-6 rounded-2xl hover:border-[#3D3D48] flex flex-col justify-between gap-5 transition-colors'
             "
           >
             <div class="space-y-3">
@@ -336,7 +350,7 @@ import type { SakthaiModelRuntimeEntry, StudioTab } from "../../types/studio";
                 </div>
                 <div class="h-1.5 w-full rounded-full bg-[#1C1C22] overflow-hidden">
                   <div
-                    class="h-full bg-[var(--accent)] transition-all duration-300"
+                    class="h-full bg-[var(--accent)] sak-meter-fill"
                     [style.width.%]="model.download.percent"
                   ></div>
                 </div>

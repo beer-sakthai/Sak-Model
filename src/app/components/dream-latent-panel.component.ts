@@ -15,7 +15,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rounded-xl bg-[#100E0A] border border-[#3E3219] overflow-hidden">
+    <div class="sak-modal-surface rounded-xl bg-[#100E0A] border border-[#3E3219] overflow-hidden">
       <!-- Expansion Header Bar -->
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#16120B]">
         <div class="space-y-0.5">
@@ -49,11 +49,15 @@ import {
       </div>
 
       <!-- Expandable Latent Manifold & Conceptual Seed Discovery Body -->
-      @if (expanded()) {
-        <div
-          id="dreamLatentExpansionBody"
-          class="p-4 sm:p-5 border-t border-[#2E2514] bg-[#0B0A08] space-y-5"
-        >
+      <div
+        id="dreamLatentExpansionBody"
+        class="sak-collapse"
+        [class.sak-collapse-open]="expanded()"
+        [attr.aria-hidden]="!expanded()"
+        [attr.inert]="!expanded() ? '' : null"
+      >
+        <div class="sak-collapse-inner">
+          <div class="p-4 sm:p-5 border-t border-[#2E2514] bg-[#0B0A08] space-y-5">
           <!-- Dual-Seed Archetype Selectors -->
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div class="md:col-span-6 space-y-2">
@@ -410,8 +414,9 @@ import {
               Send Seed to Chat
             </button>
           </div>
+          </div>
         </div>
-      }
+      </div>
     </div>
   `,
 })

@@ -22,22 +22,23 @@ import {
   type KvCachePrecision,
   type SakthaiScaleId,
 } from "../utils/dream-blueprint";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
 
 @Component({
   selector: "app-dream-blueprint-modal",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SlidingTabIndicatorDirective],
   template: `
     @if (open) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/84 backdrop-blur-md overflow-y-auto"
+        class="sak-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/84 backdrop-blur-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dreamBlueprintModalTitle"
         (click)="onBackdropClick($event)"
       >
         <div
-          class="atelier-panel atelier-card-gold w-full max-w-5xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_72px_-20px_rgba(0,0,0,0.96)]"
+          class="sak-modal-surface atelier-panel atelier-card-gold w-full max-w-5xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_72px_-20px_rgba(0,0,0,0.96)]"
           (click)="$event.stopPropagation()"
         >
           <div class="metallic-hairline"></div>
@@ -76,19 +77,23 @@ import {
             <!-- Segmented Tab Bar -->
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div
-                class="inline-flex items-center gap-1 p-1 bg-[#09090B] border border-[#26262C] rounded-lg"
+                sakTabRail
+                [sakTabKey]="activeTab()"
+                class="sak-tab-rail inline-flex items-center gap-1 p-1 bg-[#09090B] border border-[#26262C] rounded-lg"
                 role="tablist"
                 aria-label="Dream blueprint sections"
               >
+                <span class="sak-tab-pill" aria-hidden="true"></span>
                 <button
                   type="button"
                   role="tab"
                   [attr.aria-selected]="activeTab() === 'vision'"
+                  [attr.data-tab-active]="activeTab() === 'vision' ? 'true' : null"
                   (click)="activeTab.set('vision')"
                   [class]="
                     activeTab() === 'vision'
-                      ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#1F1C14] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                      : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                      ? 'relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                   "
                 >
                   Vision Metrics &amp; Horizon
@@ -97,11 +102,12 @@ import {
                   type="button"
                   role="tab"
                   [attr.aria-selected]="activeTab() === 'quantization'"
+                  [attr.data-tab-active]="activeTab() === 'quantization' ? 'true' : null"
                   (click)="activeTab.set('quantization')"
                   [class]="
                     activeTab() === 'quantization'
-                      ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#1F1C14] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                      : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
+                      ? 'relative z-10 px-3.5 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
+                      : 'relative z-10 px-3.5 py-1.5 text-xs font-medium rounded-md text-[#9EA0AA] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0 transition-colors'
                   "
                 >
                   GGUF Quantization Blueprints
@@ -118,6 +124,7 @@ import {
           <!-- Modal Body -->
           <div class="p-5 sm:p-7 bg-[#09090B] max-h-[72vh] overflow-y-auto space-y-6">
             @if (activeTab() === 'vision') {
+              <div class="space-y-6 sak-view-enter">
               <!-- Core Vision Metrics Strip (Single-Elevation, Clean Dividers) -->
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#222228] border border-[#222228] rounded-xl overflow-hidden">
                 @for (metric of visionMetrics; track metric.id) {
@@ -222,7 +229,9 @@ import {
                   </div>
                 }
               </div>
+              </div>
             } @else {
+              <div class="space-y-6 sak-view-enter">
               <!-- TAB 2: SPECULATIVE GGUF MODEL QUANTIZATION BLUEPRINTS -->
               <!-- Interactive Configurator Controls -->
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pb-5 border-b border-[#222228]">
@@ -403,7 +412,7 @@ import {
                               <span>{{ row.projectedToolAccuracyPct }}%</span>
                               <span class="w-12 h-1.5 rounded-full bg-[#1F1F26] overflow-hidden hidden sm:inline-block" aria-hidden="true">
                                 <span
-                                  class="block h-full bg-[var(--accent)]"
+                                  class="block h-full bg-[var(--accent)] sak-meter-fill"
                                   [style.width.%]="accuracyBarPct(row.projectedToolAccuracyPct)"
                                 ></span>
                               </span>
@@ -443,6 +452,7 @@ import {
 }{{ bp.quantizeCommand }}</pre>
                 </div>
               }
+              </div>
             }
           </div>
 

@@ -11,6 +11,8 @@ import { DocAnalyzerComponent } from "./components/doc-analyzer.component";
 import { RubricJudgeComponent } from "./components/rubric-judge.component";
 import { DeepReasonerComponent } from "./components/deep-reasoner.component";
 import { WelcomeTourModalComponent } from "./components/welcome-tour-modal.component";
+import { SlidingTabIndicatorDirective } from "./utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "./utils/view-transition";
 import type { HfProfileData, StudioTab } from "../types/studio";
 
 const WELCOME_TOUR_KEY = "sakthai_welcome_tour_modal_v1";
@@ -46,6 +48,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
     RubricJudgeComponent,
     DeepReasonerComponent,
     WelcomeTourModalComponent,
+    SlidingTabIndicatorDirective,
   ],
   template: `
     <div class="min-h-screen flex flex-col text-[#ECECEF]">
@@ -78,18 +81,22 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 
           <!-- Zone 2: 5 Clean Single-Line Navigation Links -->
           <nav
+            sakTabRail
+            [sakTabKey]="activeTab()"
             aria-label="Primary studio navigation"
-            class="hidden lg:flex items-center gap-7 text-sm font-medium"
+            class="sak-tab-rail hidden lg:flex items-center gap-7 text-sm font-medium h-full"
           >
+            <span class="sak-nav-indicator" aria-hidden="true"></span>
             @for (item of navItems; track item.id) {
               <button
                 type="button"
                 data-sound="tab"
+                [attr.data-tab-active]="activeTab() === item.id"
                 (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
-                    ? 'py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[var(--accent-bright)] border-[var(--accent)]'
-                    : 'py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 text-[#9EA0AA] border-transparent hover:text-[#ECECEF]'
+                    ? 'py-2 whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer text-[var(--accent-bright)]'
+                    : 'py-2 whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
                 "
               >
                 {{ item.label }}
@@ -152,16 +159,22 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 
         <!-- Mobile & Tablet scrollable nav strip -->
         <div class="lg:hidden border-t border-[#1D1D22] px-3.5 overflow-x-auto">
-          <div class="flex items-center gap-5 h-12">
+          <div
+            sakTabRail
+            [sakTabKey]="activeTab()"
+            class="sak-tab-rail flex items-center gap-5 min-h-[44px]"
+          >
+            <span class="sak-nav-indicator" aria-hidden="true"></span>
             @for (item of navItems; track item.id) {
               <button
                 type="button"
                 data-sound="tab"
+                [attr.data-tab-active]="activeTab() === item.id"
                 (click)="navigateTo(item.id)"
                 [class]="
                   activeTab() === item.id
-                    ? 'text-xs font-semibold whitespace-nowrap shrink-0 py-2.5 border-b-2 cursor-pointer text-[var(--accent-bright)] border-[var(--accent)]'
-                    : 'text-xs font-medium whitespace-nowrap shrink-0 py-2.5 border-b-2 cursor-pointer text-[#8E919B] border-transparent'
+                    ? 'text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] py-2.5 transition-colors duration-200 cursor-pointer text-[var(--accent-bright)]'
+                    : 'text-xs font-medium whitespace-nowrap shrink-0 min-h-[44px] py-2.5 transition-colors duration-200 cursor-pointer text-[#8E919B] hover:text-[#ECECEF]'
                 "
               >
                 {{ item.label }}
@@ -176,21 +189,29 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
       <main class="flex-1 max-w-[1320px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-10">
         @if (activeTab() === 'chat') {
           <app-sakthai-chat
+            class="block sak-view-enter"
             (openTab)="navigateTo($event)"
             (openTour)="openWelcomeTour()"
           ></app-sakthai-chat>
         }
 
         @if (activeTab() === 'engine') {
-          <app-sakthai-engine (openTab)="navigateTo($event)"></app-sakthai-engine>
+          <app-sakthai-engine
+            class="block sak-view-enter"
+            (openTab)="navigateTo($event)"
+          ></app-sakthai-engine>
         }
 
         @if (activeTab() === 'agentbench') {
-          <app-house-of-sak-workbench [hubModels]="hubModels()"></app-house-of-sak-workbench>
+          <app-house-of-sak-workbench
+            class="block sak-view-enter"
+            [hubModels]="hubModels()"
+          ></app-house-of-sak-workbench>
         }
 
         @if (activeTab() === 'repositories') {
           <app-repositories
+            class="block sak-view-enter"
             [hubData]="hubData()"
             [loading]="loadingHub()"
             [error]="hubError()"
@@ -203,7 +224,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
         }
 
         @if (activeTab() === 'tools') {
-          <section class="space-y-6">
+          <section class="space-y-6 sak-view-enter">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#26262C]">
               <div>
                 <p class="text-xs font-medium text-[var(--accent)]">
@@ -214,15 +235,22 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
                 </h1>
               </div>
 
-              <div class="inline-flex flex-wrap items-center gap-1 p-1 bg-[#101014] border border-[#26262C] rounded-lg">
+              <div
+                sakTabRail
+                [sakTabKey]="activeToolSub()"
+                class="sak-tab-rail inline-flex flex-wrap items-center gap-1 p-1 bg-[#101014] border border-[#26262C] rounded-lg"
+              >
+                <span class="sak-tab-pill" aria-hidden="true"></span>
                 @for (sub of toolSubItems; track sub.id) {
                   <button
                     type="button"
-                    (click)="activeToolSub.set(sub.id)"
+                    data-sound="tab"
+                    [attr.data-tab-active]="activeToolSub() === sub.id"
+                    (click)="selectToolSub(sub.id)"
                     [class]="
                       activeToolSub() === sub.id
-                        ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md bg-[#23232A] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap'
-                        : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap'
+                        ? 'px-3.5 py-1.5 text-xs font-semibold rounded-md text-[var(--accent-bright)] transition-colors duration-200 cursor-pointer whitespace-nowrap'
+                        : 'px-3.5 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] transition-colors duration-200 cursor-pointer whitespace-nowrap'
                     "
                   >
                     {{ sub.label }}
@@ -233,6 +261,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 
             @if (activeToolSub() === 'documents') {
               <app-doc-analyzer
+                class="block sak-view-enter"
                 [incomingDoc]="docHandoff()"
                 (clearIncoming)="docHandoff.set(null)"
               ></app-doc-analyzer>
@@ -240,6 +269,7 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 
             @if (activeToolSub() === 'decisions') {
               <app-rubric-judge
+                class="block sak-view-enter"
                 [incomingSample]="decisionHandoff()"
                 (clearIncoming)="decisionHandoff.set(null)"
               ></app-rubric-judge>
@@ -247,13 +277,14 @@ const TOOL_SUB_ITEMS: Array<{ id: ToolSubTab; label: string; desc: string }> = [
 
             @if (activeToolSub() === 'reasoning') {
               <app-deep-reasoner
+                class="block sak-view-enter"
                 [incomingContext]="reasonHandoff()"
                 (clearIncoming)="reasonHandoff.set(null)"
               ></app-deep-reasoner>
             }
 
             @if (activeToolSub() === 'layers') {
-              <app-layer-studio></app-layer-studio>
+              <app-layer-studio class="block sak-view-enter"></app-layer-studio>
             }
           </section>
         }
@@ -383,14 +414,24 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  selectToolSub(sub: ToolSubTab) {
+    if (this.activeToolSub() === sub) return;
+    this.audio.playTabSwitch();
+    runViewTransition(() => {
+      this.activeToolSub.set(sub);
+    });
+  }
+
   navigateTo(tab: StudioTab) {
     this.audio.playTabSwitch();
-    if (tab === "documents" || tab === "decisions" || tab === "reasoning" || tab === "layers") {
-      this.activeToolSub.set(tab);
-      this.activeTab.set("tools");
-    } else {
-      this.activeTab.set(tab);
-    }
+    runViewTransition(() => {
+      if (tab === "documents" || tab === "decisions" || tab === "reasoning" || tab === "layers") {
+        this.activeToolSub.set(tab);
+        this.activeTab.set("tools");
+      } else {
+        this.activeTab.set(tab);
+      }
+    });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -429,19 +470,26 @@ export class AppComponent implements OnInit, OnDestroy {
 
   handleSendToTool(event: { tab: StudioTab; payload: { title: string; content: string } }) {
     if (event.tab === "documents") {
-      this.docHandoff.set(event.payload);
-      this.activeToolSub.set("documents");
-      this.activeTab.set("tools");
+      runViewTransition(() => {
+        this.docHandoff.set(event.payload);
+        this.activeToolSub.set("documents");
+        this.activeTab.set("tools");
+      });
     } else if (event.tab === "decisions") {
-      this.decisionHandoff.set(event.payload);
-      this.activeToolSub.set("decisions");
-      this.activeTab.set("tools");
+      runViewTransition(() => {
+        this.decisionHandoff.set(event.payload);
+        this.activeToolSub.set("decisions");
+        this.activeTab.set("tools");
+      });
     } else if (event.tab === "reasoning") {
-      this.reasonHandoff.set(event.payload);
-      this.activeToolSub.set("reasoning");
-      this.activeTab.set("tools");
+      runViewTransition(() => {
+        this.reasonHandoff.set(event.payload);
+        this.activeToolSub.set("reasoning");
+        this.activeTab.set("tools");
+      });
     } else {
       this.navigateTo(event.tab);
+      return;
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }

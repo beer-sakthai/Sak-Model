@@ -108,14 +108,14 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
   template: `
     @if (open) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/82 backdrop-blur-md overflow-y-auto"
+        class="sak-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#040405]/82 backdrop-blur-md overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcomeTourTitle"
         (click)="onBackdropClick($event)"
       >
         <div
-          class="atelier-panel atelier-card-gold w-full max-w-2xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_70px_-20px_rgba(0,0,0,0.95)]"
+          class="sak-modal-surface atelier-panel atelier-card-gold w-full max-w-2xl rounded-2xl overflow-hidden my-auto shadow-[0_28px_70px_-20px_rgba(0,0,0,0.95)]"
           (click)="$event.stopPropagation()"
         >
           <!-- Modal Header & 3-Step Indicator -->
@@ -177,6 +177,7 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
           <div class="p-5 sm:p-7 bg-[#09090B] space-y-5">
             <!-- STEP 1: Studio Overview & Sak Cycle -->
             @if (step() === 1) {
+              <div class="space-y-5 sak-view-enter">
               <p class="text-sm text-[#B5B7C0] leading-relaxed">
                 This studio runs exclusively on verified <code class="font-mono text-xs text-[var(--accent-bright)]">Nanthasit/sakthai-*</code> GGUF models using local <span class="text-[#ECECEF]">node-llama-cpp</span> — with zero cloud API keys or external logins required.
               </p>
@@ -204,10 +205,12 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
                   Try Instant Simulation →
                 </button>
               </div>
+              </div>
             }
 
             <!-- STEP 2: Instant Benchmark Simulation inside Modal -->
             @if (step() === 2) {
+              <div class="space-y-5 sak-view-enter">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p class="text-xs sm:text-sm text-[#B5B7C0] leading-relaxed">
                   Trigger a real server-streamed SSE benchmark across all 6 House of Sak stages right now — no GGUF download required.
@@ -277,10 +280,12 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
                   </div>
                 </div>
               }
+              </div>
             }
 
             <!-- STEP 3: One-Click Local GGUF Pull -->
             @if (step() === 3) {
+              <div class="space-y-5 sak-view-enter">
               <p class="text-sm text-[#B5B7C0] leading-relaxed">
                 Pull the compact official <strong class="text-[#ECECEF]">SakThai Context 0.5B v9 (Q4_K_M)</strong> checkpoint directly from Hugging Face to unlock private offline streaming chat, Dual GGUF Arena live runs, and local Studio Tools.
               </p>
@@ -312,7 +317,7 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
                       </div>
                       <div class="h-2 rounded-full bg-[#1E1E24] overflow-hidden">
                         <div
-                          class="h-full bg-[var(--accent)] transition-all duration-300"
+                          class="h-full bg-[var(--accent)] sak-meter-fill"
                           [style.width.%]="rec.download!.percent"
                         ></div>
                       </div>
@@ -370,6 +375,7 @@ const TOUR_SIMULATION_CASES: HouseOfSakTestCase[] = [
                   Connecting to local SakThai runtime catalog...
                 </div>
               }
+              </div>
             }
           </div>
 

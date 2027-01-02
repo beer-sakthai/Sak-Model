@@ -22,6 +22,8 @@ import {
   BenchmarkLocalEvalLogComponent,
   type LocalEvalFormDraft,
 } from "./model-benchmark/benchmark-local-eval-log.component";
+import { SlidingTabIndicatorDirective } from "../utils/sliding-tab-indicator.directive";
+import { runViewTransition } from "../utils/view-transition";
 
 const STANDARD_OPEN_WEIGHTS = [
   { id: "Qwen/Qwen2.5-3B-Instruct", label: "Qwen2.5-3B-Instruct" },
@@ -70,6 +72,7 @@ Please let me know if you also want humidity details!`,
     BenchmarkSpecsMatrixComponent,
     BenchmarkHeadToHeadComponent,
     BenchmarkLocalEvalLogComponent,
+    SlidingTabIndicatorDirective,
   ],
   template: `
     <div class="space-y-6">
@@ -107,36 +110,44 @@ Please let me know if you also want humidity details!`,
       <!-- Section B: Sub-Tabs for Calibrated Breakdown, Head-to-Head Judge, and Local Eval Log -->
       <section class="bg-[#0F0F12] border border-[#26262C] rounded-xl overflow-hidden">
         <div class="px-6 py-3 bg-[#141418] border-b border-[#26262C] flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-1 p-1 bg-[#0B0B0D] border border-[#26262C] rounded-lg overflow-x-auto">
+          <div
+            sakTabRail
+            [sakTabKey]="evalSubTab()"
+            class="sak-tab-rail flex items-center gap-1 p-1 bg-[#0B0B0D] border border-[#26262C] rounded-lg overflow-x-auto"
+          >
+            <span class="sak-tab-pill" aria-hidden="true"></span>
             <button
               type="button"
-              (click)="evalSubTab.set('calibrated')"
+              (click)="setEvalSubTab('calibrated')"
+              [attr.data-tab-active]="evalSubTab() === 'calibrated' ? 'true' : null"
               [class]="
                 evalSubTab() === 'calibrated'
-                  ? 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#26262C] text-[var(--accent-bright)]'
-                  : 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                  ? 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[var(--accent-bright)]'
+                  : 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
               "
             >
               Calibrated Rubric Breakdown
             </button>
             <button
               type="button"
-              (click)="evalSubTab.set('headtohead')"
+              (click)="setEvalSubTab('headtohead')"
+              [attr.data-tab-active]="evalSubTab() === 'headtohead' ? 'true' : null"
               [class]="
                 evalSubTab() === 'headtohead'
-                  ? 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#26262C] text-[var(--accent-bright)]'
-                  : 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                  ? 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[var(--accent-bright)]'
+                  : 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
               "
             >
               Head-to-Head Output Judge
             </button>
             <button
               type="button"
-              (click)="evalSubTab.set('local')"
+              (click)="setEvalSubTab('local')"
+              [attr.data-tab-active]="evalSubTab() === 'local' ? 'true' : null"
               [class]="
                 evalSubTab() === 'local'
-                  ? 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-[#26262C] text-[var(--accent-bright)]'
-                  : 'px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
+                  ? 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[var(--accent-bright)]'
+                  : 'relative z-10 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer text-[#9EA0AA] hover:text-[#ECECEF]'
               "
             >
               Local Eval Log ({{ localEvals().length }})
@@ -149,7 +160,7 @@ Please let me know if you also want humidity details!`,
 
         <!-- Sub-tab 1: Calibrated Rubric Breakdown -->
         @if (evalSubTab() === 'calibrated') {
-          <div class="p-6">
+          <div class="p-6 sak-view-enter">
             @if (!hasAnyScores()) {
               <div class="py-10 text-center space-y-3">
                 <p class="text-base font-medium text-[#ECECEF]">
@@ -169,9 +180,9 @@ Please let me know if you also want humidity details!`,
               </div>
             } @else {
               <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                @for (m of scoredSpecs(); track m.id) {
+                @for (m of scoredSpecs(); track m.id; let idx = $index) {
                   @if (scores()[m.id]; as sc) {
-                    <div class="p-5 bg-[#141418] border border-[#26262C] rounded-xl space-y-4">
+                    <div class="sak-stagger-item p-5 bg-[#141418] border border-[#26262C] rounded-xl space-y-4" [style.--stagger-index]="idx">
                       <div class="flex items-baseline justify-between gap-3 border-b border-[#222228] pb-3">
                         <div class="min-w-0">
                           <p class="text-xs text-[#7D808A]">
@@ -209,7 +220,7 @@ Please let me know if you also want humidity details!`,
                             </div>
                             <div class="h-1.5 w-full bg-[#222228] rounded-full overflow-hidden">
                               <div
-                                [class]="m.group === 'sakthai' ? 'h-full bg-[var(--accent)]' : 'h-full bg-[var(--accent-secondary-bar)]'"
+                                [class]="m.group === 'sakthai' ? 'h-full bg-[var(--accent)] sak-meter-fill' : 'h-full bg-[var(--accent-secondary-bar)] sak-meter-fill'"
                                 [style.width.%]="clampBar(d.val)"
                               ></div>
                             </div>
@@ -232,7 +243,7 @@ Please let me know if you also want humidity details!`,
         <!-- Sub-tab 2: Head-to-Head Output Judge -->
         @if (evalSubTab() === 'headtohead') {
           <app-benchmark-head-to-head
-            class="block"
+            class="block sak-view-enter"
             [samples]="h2hSamples"
             [prompt]="h2hPrompt"
             [sakthaiModel]="h2hSakthaiModel"
@@ -255,7 +266,7 @@ Please let me know if you also want humidity details!`,
         <!-- Sub-tab 3: Local Eval Log -->
         @if (evalSubTab() === 'local') {
           <app-benchmark-local-eval-log
-            class="block"
+            class="block sak-view-enter"
             [localEvals]="localEvals()"
             [draft]="localDraft"
             (addLocalEval)="handleAddLocalEval()"
@@ -396,6 +407,13 @@ export class ModelBenchmarkComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.compareController?.abort();
+  }
+
+  setEvalSubTab(tab: "calibrated" | "headtohead" | "local") {
+    if (this.evalSubTab() === tab) return;
+    runViewTransition(() => {
+      this.evalSubTab.set(tab);
+    });
   }
 
   private loadLocalEvals(): LocalEvalEntry[] {
