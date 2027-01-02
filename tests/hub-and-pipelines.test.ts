@@ -529,37 +529,23 @@ describe("SakThai catalog, runtime guards, and deterministic evaluation pipeline
   });
 
   it("ignores __proto__, constructor, and prototype keys cleanly in evaluateDecisionRubricPipeline", async () => {
-    const rawQuestions = JSON.parse(
-      JSON.stringify({
-        safeCheck: { type: "noul", instructions: "Is it safe?" },
-        safeChoice: {
-          type: "choice",
-          instructions: "Pick tier",
-          criteria: {
-            __proto__: "pollute",
-            constructor: "pollute",
-            prototype: "pollute",
-            gold: "Primary tier",
-            silver: "Secondary tier",
-          },
-        },
-      })
-    ) as Record<string, unknown>;
-    Object.defineProperty(rawQuestions, "__proto__", {
-      value: { type: "noul", instructions: "Injected proto" },
-      enumerable: true,
-      configurable: true,
-    });
-    Object.defineProperty(rawQuestions, "constructor", {
-      value: { type: "score", instructions: "Injected constructor" },
-      enumerable: true,
-      configurable: true,
-    });
-    Object.defineProperty(rawQuestions, "prototype", {
-      value: { type: "choice", instructions: "Injected prototype" },
-      enumerable: true,
-      configurable: true,
-    });
+    const rawQuestions = JSON.parse(`{
+      "__proto__": { "type": "noul", "instructions": "Injected proto" },
+      "constructor": { "type": "score", "instructions": "Injected constructor" },
+      "prototype": { "type": "choice", "instructions": "Injected prototype" },
+      "safeCheck": { "type": "noul", "instructions": "Is it safe?" },
+      "safeChoice": {
+        "type": "choice",
+        "instructions": "Pick tier",
+        "criteria": {
+          "__proto__": "pollute",
+          "constructor": "pollute",
+          "prototype": "pollute",
+          "gold": "Primary tier",
+          "silver": "Secondary tier"
+        }
+      }
+    }`) as Record<string, unknown>;
 
     const result = await evaluateDecisionRubricPipeline({
       inputText: 'SakThai {"name":"schedule_checkin"}',
