@@ -26,12 +26,15 @@ import {
 } from "../utils/sak-cycle";
 import type { HouseOfSakAgentId } from "../../types/studio";
 import { DreamBlueprintModalComponent } from "./dream-blueprint-modal.component";
-import { DreamLatentPanelComponent } from "./dream-latent-panel.component";
-import { HopePipelinePanelComponent } from "./hope-pipeline-panel.component";
-import { CareAlignmentPanelComponent } from "./care-alignment-panel.component";
 import { JoyRlModalComponent } from "./joy-rl-modal.component";
-import { TrustProvenancePanelComponent } from "./trust-provenance-panel.component";
-import { GrowthEvolutionPanelComponent } from "./growth-evolution-panel.component";
+import {
+  SakCycleToolbarComponent,
+  type PlaybackSpeed,
+  type VisualizerViewMode,
+} from "./sak-cycle/sak-cycle-toolbar.component";
+import { SakCycleOrbitalCanvasComponent } from "./sak-cycle/sak-cycle-orbital-canvas.component";
+import { SakCycleTimelineListComponent } from "./sak-cycle/sak-cycle-timeline-list.component";
+import { SakCycleStageInspectorComponent } from "./sak-cycle/sak-cycle-stage-inspector.component";
 import {
   DEFAULT_SPRING_ROTOR_CONFIG,
   computeRotorTrailArcPath,
@@ -41,7 +44,6 @@ import {
   type SpringRotorState,
 } from "../utils/dial-spring";
 import {
-  formatDiamondPoints,
   mergeCycleParticles,
   spawnArrivalBurst,
   spawnDepartureBurst,
@@ -51,29 +53,9 @@ import {
 } from "../utils/cycle-particles";
 
 const PARTICLE_BURSTS_STORAGE_KEY = "sakthai_cycle_particle_bursts_v1";
-
-type VisualizerViewMode = "orbital" | "timeline";
-type PlaybackSpeed = 0.5 | 1 | 2;
-
 const BASE_INTERVAL_MS = 3200;
 const PROGRESS_RING_RADIUS = 68;
 const PROGRESS_RING_CIRCUMFERENCE = Number((2 * Math.PI * PROGRESS_RING_RADIUS).toFixed(2));
-
-const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
-  const angleDeg = idx * 10;
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const isMajor = idx % 6 === 0;
-  const innerR = isMajor ? 186 : 191;
-  const outerR = 197;
-  return {
-    id: idx,
-    isMajor,
-    x1: Number((ORBIT_CENTER_X + innerR * Math.cos(rad)).toFixed(1)),
-    y1: Number((ORBIT_CENTER_Y + innerR * Math.sin(rad)).toFixed(1)),
-    x2: Number((ORBIT_CENTER_X + outerR * Math.cos(rad)).toFixed(1)),
-    y2: Number((ORBIT_CENTER_Y + outerR * Math.sin(rad)).toFixed(1)),
-  };
-});
 
 @Component({
   selector: "app-sak-cycle-visualizer",
@@ -81,12 +63,11 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
   imports: [
     CommonModule,
     DreamBlueprintModalComponent,
-    DreamLatentPanelComponent,
-    HopePipelinePanelComponent,
-    CareAlignmentPanelComponent,
     JoyRlModalComponent,
-    TrustProvenancePanelComponent,
-    GrowthEvolutionPanelComponent,
+    SakCycleToolbarComponent,
+    SakCycleOrbitalCanvasComponent,
+    SakCycleTimelineListComponent,
+    SakCycleStageInspectorComponent,
   ],
   template: `
     <section
@@ -115,98 +96,18 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
           </h2>
         </div>
 
-        <!-- Unified Controls Toolbar -->
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <!-- View Mode Segmented Toggle -->
-          <div
-            class="inline-flex items-center p-0.5 bg-[#09090B] border border-[#26262C] rounded-lg"
-            role="group"
-            aria-label="Visualizer layout mode"
-          >
-            <button
-              type="button"
-              data-sound="tab"
-              (click)="viewMode.set('orbital')"
-              [class]="
-                viewMode() === 'orbital'
-                  ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#1C180E] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                  : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
-              "
-            >
-              Orbital
-            </button>
-            <button
-              type="button"
-              data-sound="tab"
-              (click)="viewMode.set('timeline')"
-              [class]="
-                viewMode() === 'timeline'
-                  ? 'px-3 py-1.5 text-xs font-semibold rounded-md bg-[#1C180E] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                  : 'px-3 py-1.5 text-xs font-medium rounded-md text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap shrink-0'
-              "
-            >
-              Timeline
-            </button>
-          </div>
-
-          <!-- Speed Selector -->
-          <div
-            class="inline-flex items-center p-0.5 bg-[#09090B] border border-[#26262C] rounded-lg"
-            role="group"
-            aria-label="Cycle playback speed"
-          >
-            @for (spd of speeds; track spd) {
-              <button
-                type="button"
-                (click)="setPlaybackSpeed(spd)"
-                [class]="
-                  playbackSpeed() === spd
-                    ? 'px-2 py-1.5 text-[11px] font-mono font-semibold rounded-md bg-[#1E1E24] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap tabular-nums'
-                    : 'px-2 py-1.5 text-[11px] font-mono text-[#8E919B] hover:text-[#ECECEF] cursor-pointer whitespace-nowrap tabular-nums'
-                "
-              >
-                {{ spd }}x
-              </button>
-            }
-          </div>
-
-          <!-- Playback & Stepping Buttons -->
-          <button
-            type="button"
-            (click)="toggleAutoCycle()"
-            [class]="
-              autoCycling()
-                ? 'px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#1A160B] border border-[var(--accent)] text-[var(--accent-bright)] cursor-pointer whitespace-nowrap shrink-0'
-                : 'px-3.5 py-1.5 text-xs font-medium rounded-lg bg-[#141418] border border-[#2C2C34] text-[#ECECEF] hover:border-[var(--accent)] cursor-pointer whitespace-nowrap shrink-0'
-            "
-          >
-            {{ autoCycling() ? 'Pause' : 'Play Cycle' }}
-          </button>
-          <button
-            type="button"
-            data-sound="stage"
-            (click)="stepStage(-1)"
-            class="px-2.5 py-1.5 text-xs font-mono text-[#C0C2C9] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-            aria-label="Previous Sak Cycle stage"
-          >
-            Prev
-          </button>
-          <button
-            type="button"
-            data-sound="stage"
-            (click)="stepStage(1)"
-            class="px-3 py-1.5 text-xs font-medium text-[#ECECEF] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent)] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Next
-          </button>
-          <button
-            type="button"
-            (click)="resetCycle()"
-            class="px-2.5 py-1.5 text-xs font-medium text-[#9EA0AA] bg-[#0F0F13] border border-[#26262C] hover:text-[#ECECEF] hover:border-[#3A3A44] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-          >
-            Reset
-          </button>
-        </div>
+        <app-sak-cycle-toolbar
+          class="contents"
+          [viewMode]="viewMode()"
+          [playbackSpeed]="playbackSpeed()"
+          [speeds]="speeds"
+          [autoCycling]="autoCycling()"
+          (viewModeChange)="viewMode.set($event)"
+          (playbackSpeedChange)="setPlaybackSpeed($event)"
+          (toggleAutoCycle)="toggleAutoCycle()"
+          (stepStage)="stepStage($event)"
+          (resetCycle)="resetCycle()"
+        ></app-sak-cycle-toolbar>
       </div>
 
       <!-- Main Split Workspace: Interactive Visualizer (Left) + Animated State Inspector (Right) -->
@@ -214,455 +115,34 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
         <!-- Interactive Visual Canvas Zone -->
         <div class="lg:col-span-6 p-5 sm:p-6 bg-[#08080A] border-b lg:border-b-0 lg:border-r border-[#222228] flex flex-col justify-between gap-5">
           @if (viewMode() === 'orbital') {
-            <div class="flex flex-col items-center justify-center flex-1">
-              <svg
-                viewBox="0 0 440 428"
-                class="w-full max-w-[360px] sm:max-w-[430px] h-auto select-none"
-                role="img"
-                aria-label="Interactive 6-stage Sak Cycle orbital visualizer with animated state transitions"
-              >
-                <defs>
-                  <radialGradient id="sakCoreGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.16" />
-                    <stop offset="68%" stop-color="#B87333" stop-opacity="0.05" />
-                    <stop offset="100%" stop-color="#08080A" stop-opacity="0" />
-                  </radialGradient>
-                  <linearGradient id="sakActiveArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#CE824B" />
-                    <stop offset="55%" stop-color="#E5C158" />
-                    <stop offset="100%" stop-color="#F0D37A" />
-                  </linearGradient>
-                  <marker
-                    id="sakArrowGoldVis"
-                    viewBox="0 0 10 10"
-                    refX="8"
-                    refY="5"
-                    markerWidth="5"
-                    markerHeight="5"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E5C158" />
-                  </marker>
-                  <marker
-                    id="sakArrowMutedVis"
-                    viewBox="0 0 10 10"
-                    refX="8"
-                    refY="5"
-                    markerWidth="4.5"
-                    markerHeight="4.5"
-                    orient="auto-start-reverse"
-                  >
-                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#4E505B" />
-                  </marker>
-                </defs>
-
-                <!-- Ambient Core Metallic Halo -->
-                <circle cx="220" cy="214" r="196" fill="url(#sakCoreGlow)" />
-
-                <!-- Precision Astrolabe Bezel & Degree Ticks -->
-                <circle cx="220" cy="214" r="196" fill="none" stroke="#18181D" stroke-width="1" />
-                @for (tick of dialTicks; track tick.id) {
-                  <line
-                    [attr.x1]="tick.x1"
-                    [attr.y1]="tick.y1"
-                    [attr.x2]="tick.x2"
-                    [attr.y2]="tick.y2"
-                    [attr.stroke]="tick.isMajor ? '#5A4A22' : '#23232B'"
-                    [attr.stroke-width]="tick.isMajor ? 1.5 : 1"
-                  />
-                }
-
-                <!-- Guide Orbit Circles -->
-                <circle cx="220" cy="214" r="154" fill="none" stroke="#1F1F26" stroke-width="1.2" stroke-dasharray="4 5" />
-                <circle cx="220" cy="214" r="94" fill="none" stroke="#222229" stroke-width="1" />
-
-                <!-- Kinetic Spring Velocity Trail Arc -->
-                @if (rotorTrail(); as trail) {
-                  @if (trail.opacity > 0 && trail.path) {
-                    <path
-                      [attr.d]="trail.path"
-                      fill="none"
-                      [attr.stroke]="stageAccentHex(activeStage())"
-                      [attr.stroke-opacity]="trail.opacity"
-                      stroke-width="3"
-                      stroke-linecap="round"
-                    />
-                  }
-                }
-
-                <!-- Spring-Driven Horological Pointer Rotor Locking Onto Active Stage -->
-                <g
-                  class="sak-dial-rotor"
-                  [style.transform]="'rotate(' + renderDialAngle() + 'deg)'"
-                >
-                  <!-- Subtle Counterweight Tail -->
-                  <line
-                    x1="220"
-                    y1="214"
-                    x2="220"
-                    y2="294"
-                    stroke="#5A4A22"
-                    stroke-width="1.2"
-                    stroke-linecap="round"
-                    stroke-opacity="0.5"
-                  />
-                  <!-- Primary Tapered Needle Shaft -->
-                  <line
-                    x1="220"
-                    y1="145"
-                    x2="220"
-                    y2="103"
-                    [attr.stroke]="stageAccentHex(activeStage())"
-                    stroke-width="2.2"
-                    stroke-linecap="round"
-                  />
-                  <!-- Faceted Compass Tip -->
-                  <polygon
-                    points="220,92 214.5,105.5 220,102.5 225.5,105.5"
-                    [attr.fill]="stageAccentHex(activeStage())"
-                  />
-                  <!-- Inner Jewel Detent Ring -->
-                  <circle
-                    cx="220"
-                    cy="145"
-                    r="3.2"
-                    fill="#B87333"
-                    stroke="#F0D37A"
-                    stroke-width="0.9"
-                  />
-                </g>
-
-                <!-- Base Clockwise Cycle Arcs -->
-                @for (arc of flowArcs; track arc.fromId) {
-                  <path
-                    [attr.d]="arc.d"
-                    fill="none"
-                    [attr.stroke]="isNextArc(arc) ? '#8F7321' : '#2D2D36'"
-                    [attr.stroke-width]="isNextArc(arc) ? 1.8 : 1.2"
-                    [attr.marker-end]="isNextArc(arc) ? 'url(#sakArrowGoldVis)' : 'url(#sakArrowMutedVis)'"
-                    class="transition-colors duration-300"
-                  />
-                }
-
-                <!-- Animated Active Transition Chord (Draws from Previous -> Active Stage) -->
-                @for (tickId of [transitionTick()]; track tickId) {
-                  @if (activeTransitionArc(); as transArc) {
-                    <path
-                      [attr.d]="transArc.d"
-                      fill="none"
-                      stroke="url(#sakActiveArcGrad)"
-                      stroke-width="2.6"
-                      stroke-linecap="round"
-                      marker-end="url(#sakArrowGoldVis)"
-                      class="sak-arc-active"
-                    />
-                  }
-                }
-
-                <!-- Traveling Metallic Signal Pulse Along Active Transition Curve -->
-                @if (signalPulse(); as pulse) {
-                  <g [attr.opacity]="pulse.opacity">
-                    <circle
-                      [attr.cx]="pulse.x"
-                      [attr.cy]="pulse.y"
-                      r="9"
-                      fill="#D4AF37"
-                      fill-opacity="0.22"
-                    />
-                    <circle
-                      [attr.cx]="pulse.x"
-                      [attr.cy]="pulse.y"
-                      r="4.2"
-                      fill="#F0D37A"
-                      stroke="#08080A"
-                      stroke-width="1"
-                    />
-                  </g>
-                }
-
-                <!-- Smooth Metallic Transition Particle Bursts (Departure, Pulse Wake & Arrival Corona) -->
-                @if (activeParticles().length > 0) {
-                  <g
-                    class="sak-particle-layer pointer-events-none"
-                    data-testid="sak-particle-layer"
-                    aria-hidden="true"
-                  >
-                    @for (p of activeParticles(); track p.id) {
-                      @if (p.kind === 'spark') {
-                        <line
-                          [attr.x1]="p.tailX"
-                          [attr.y1]="p.tailY"
-                          [attr.x2]="p.x"
-                          [attr.y2]="p.y"
-                          [attr.stroke]="p.color"
-                          [attr.stroke-width]="p.radius"
-                          [attr.stroke-opacity]="p.opacity"
-                          stroke-linecap="round"
-                        />
-                      } @else if (p.kind === 'diamond') {
-                        <polygon
-                          [attr.points]="diamondPoints(p)"
-                          [attr.fill]="p.color"
-                          [attr.fill-opacity]="p.opacity"
-                          [attr.transform]="'rotate(' + p.rotationDeg + ' ' + p.x + ' ' + p.y + ')'"
-                        />
-                      } @else {
-                        <circle
-                          [attr.cx]="p.x"
-                          [attr.cy]="p.y"
-                          [attr.r]="p.radius * 2.15 * p.scale"
-                          [attr.fill]="p.color"
-                          [attr.fill-opacity]="p.opacity * 0.24"
-                        />
-                        <circle
-                          [attr.cx]="p.x"
-                          [attr.cy]="p.y"
-                          [attr.r]="p.radius * p.scale"
-                          [attr.fill]="p.color"
-                          [attr.fill-opacity]="p.opacity"
-                        />
-                      }
-                    }
-                  </g>
-                }
-
-                <!-- Center Obsidian Medallion with Animated Cycle Progress Ring -->
-                <circle cx="220" cy="214" r="68" fill="#0B0B0E" stroke="#22222A" stroke-width="2.5" />
-                <circle
-                  cx="220"
-                  cy="214"
-                  r="68"
-                  fill="none"
-                  [attr.stroke]="stageAccentHex(activeStage())"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  [attr.stroke-dasharray]="progressCircumference"
-                  [attr.stroke-dashoffset]="progressDashOffset()"
-                  transform="rotate(-90 220 214)"
-                  class="sak-progress-ring"
-                />
-                <circle
-                  cx="220"
-                  cy="214"
-                  r="58"
-                  fill="none"
-                  stroke="#B87333"
-                  stroke-opacity="0.4"
-                  stroke-width="1"
-                  stroke-dasharray="3 3"
-                />
-
-                @for (tickId of [transitionTick()]; track tickId) {
-                  <g class="sak-panel-enter">
-                    <text
-                      x="220"
-                      y="194"
-                      text-anchor="middle"
-                      fill="#D68E5C"
-                      font-family="JetBrains Mono, monospace"
-                      font-size="9.5"
-                      letter-spacing="1.4"
-                    >
-                      STAGE {{ activeStage().step }} / 06
-                    </text>
-                    <text
-                      x="220"
-                      y="220"
-                      text-anchor="middle"
-                      fill="#E5C158"
-                      font-family="Playfair Display, Georgia, serif"
-                      font-size="22"
-                      font-weight="700"
-                    >
-                      {{ activeStage().label }}
-                    </text>
-                    <text
-                      x="220"
-                      y="240"
-                      text-anchor="middle"
-                      fill="#C0C2C9"
-                      font-family="Plus Jakarta Sans, sans-serif"
-                      font-size="11"
-                    >
-                      {{ activeStage().thai }}
-                    </text>
-                  </g>
-                }
-
-                <!-- 6 Interactive Stage Nodes -->
-                @for (stage of stages; track stage.id) {
-                  <g
-                    (click)="selectStage(stage)"
-                    (mouseenter)="hoveredStageId.set(stage.id)"
-                    (mouseleave)="hoveredStageId.set(null)"
-                    (keydown.enter)="selectStage(stage)"
-                    (keydown.space)="selectStage(stage); $event.preventDefault()"
-                    tabindex="0"
-                    role="button"
-                    data-sound="stage"
-                    [attr.aria-pressed]="activeStage().id === stage.id"
-                    [attr.aria-label]="'Stage ' + stage.step + ' ' + stage.label + ' ' + stage.thai"
-                    [class]="
-                      activeStage().id === stage.id
-                        ? 'sak-node-group sak-node-group-active cursor-pointer focus:outline-none'
-                        : 'sak-node-group cursor-pointer focus:outline-none'
-                    "
-                  >
-                    <!-- Expanding Resonance Ring on Arrival -->
-                    @if (activeStage().id === stage.id) {
-                      @for (tickId of [transitionTick()]; track tickId) {
-                        <circle
-                          [attr.cx]="stage.cx"
-                          [attr.cy]="stage.cy"
-                          r="40"
-                          fill="none"
-                          [attr.stroke]="stageAccentHex(stage)"
-                          stroke-width="2"
-                          class="sak-halo-burst"
-                        />
-                      }
-                      <circle
-                        [attr.cx]="stage.cx"
-                        [attr.cy]="stage.cy"
-                        r="44"
-                        fill="none"
-                        stroke="#D4AF37"
-                        stroke-opacity="0.34"
-                        stroke-width="1.6"
-                      />
-                    }
-
-                    <!-- Node Disc -->
-                    <circle
-                      class="sak-node-disc"
-                      [attr.cx]="stage.cx"
-                      [attr.cy]="stage.cy"
-                      r="37"
-                      [attr.fill]="nodeFill(stage)"
-                      [attr.stroke]="nodeStroke(stage)"
-                      [attr.stroke-width]="activeStage().id === stage.id ? 2.2 : 1.4"
-                    />
-
-                    <!-- Stage Index -->
-                    <text
-                      [attr.x]="stage.cx"
-                      [attr.y]="stage.cy - 11"
-                      text-anchor="middle"
-                      [attr.fill]="stageAccentHex(stage)"
-                      font-family="JetBrains Mono, monospace"
-                      font-size="9.5"
-                      font-weight="600"
-                    >
-                      {{ stage.step }}
-                    </text>
-
-                    <!-- English Title -->
-                    <text
-                      [attr.x]="stage.cx"
-                      [attr.y]="stage.cy + 5"
-                      text-anchor="middle"
-                      fill="#ECECEF"
-                      font-family="Playfair Display, Georgia, serif"
-                      font-size="13.5"
-                      font-weight="600"
-                    >
-                      {{ stage.label }}
-                    </text>
-
-                    <!-- Thai Subtitle -->
-                    <text
-                      [attr.x]="stage.cx"
-                      [attr.y]="stage.cy + 20"
-                      text-anchor="middle"
-                      fill="#9EA0AA"
-                      font-family="Plus Jakarta Sans, sans-serif"
-                      font-size="9.5"
-                    >
-                      {{ stage.thai }}
-                    </text>
-                  </g>
-                }
-              </svg>
-            </div>
+            <app-sak-cycle-orbital-canvas
+              class="contents"
+              [stages]="stages"
+              [flowArcs]="flowArcs"
+              [activeStage]="activeStage()"
+              [hoveredStageId]="hoveredStageId()"
+              [renderDialAngle]="renderDialAngle()"
+              [rotorTrail]="rotorTrail()"
+              [activeTransitionArc]="activeTransitionArc()"
+              [transitionTick]="transitionTick()"
+              [signalPulse]="signalPulse()"
+              [activeParticles]="activeParticles()"
+              [progressCircumference]="progressCircumference"
+              [progressDashOffset]="progressDashOffset()"
+              (selectStage)="selectStage($event)"
+              (hoverStage)="hoveredStageId.set($event)"
+            ></app-sak-cycle-orbital-canvas>
           } @else {
-            <!-- Timeline State-Machine View -->
-            <div class="flex-1 flex flex-col justify-center space-y-5 py-2">
-              <div class="space-y-3">
-                @for (stage of stages; track stage.id; let idx = $index) {
-                  <button
-                    type="button"
-                    data-sound="stage"
-                    (click)="selectStage(stage)"
-                    [class]="
-                      activeStage().id === stage.id
-                        ? 'w-full text-left p-3.5 rounded-xl bg-[#16130C] border border-[var(--accent)] transition-all duration-200 cursor-pointer'
-                        : 'w-full text-left p-3.5 rounded-xl bg-[#0F0F13] border border-[#22222A] hover:border-[#3A3A44] transition-all duration-200 cursor-pointer'
-                    "
-                  >
-                    <div class="flex items-center justify-between gap-3">
-                      <div class="flex items-center gap-3 min-w-0">
-                        <span
-                          class="w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-semibold shrink-0 tabular-nums"
-                          [style.background-color]="activeStage().id === stage.id ? '#D4AF37' : '#18181E'"
-                          [style.color]="activeStage().id === stage.id ? '#070708' : stageAccentHex(stage)"
-                        >
-                          {{ stage.step }}
-                        </span>
-                        <div class="min-w-0">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-display text-base font-semibold text-[#ECECEF]">
-                              {{ stage.label }}
-                            </span>
-                            <span class="text-xs font-mono text-[var(--accent-bright)]">{{ stage.companion }}</span>
-                            <span class="text-xs text-[#9EA0AA]">{{ stage.thai }}</span>
-                          </div>
-                          <p class="text-xs text-[#8E919B] truncate">{{ stage.subtitle }}</p>
-                        </div>
-                      </div>
-
-                      <span
-                        class="text-[11px] font-mono shrink-0"
-                        [style.color]="
-                          activeStage().id === stage.id
-                            ? '#E5C158'
-                            : isStageVisited(stage.id)
-                              ? '#C0C2C9'
-                              : '#6E717C'
-                        "
-                      >
-                        {{
-                          activeStage().id === stage.id
-                            ? 'Active'
-                            : isStageVisited(stage.id)
-                              ? 'Visited'
-                              : 'Queued'
-                        }}
-                      </span>
-                    </div>
-
-                    <!-- Animated Progress Line on Active Row -->
-                    @if (activeStage().id === stage.id) {
-                      <div class="mt-2.5 h-1 rounded-full bg-[#242014] overflow-hidden">
-                        @if (autoCycling()) {
-                          @for (tickId of [transitionTick()]; track tickId) {
-                            <div
-                              class="h-full bg-[var(--accent)] sak-auto-progress"
-                              [style.animation-duration.ms]="currentIntervalMs()"
-                            ></div>
-                          }
-                        } @else {
-                          <div class="h-full w-full bg-[var(--accent)]"></div>
-                        }
-                      </div>
-                    }
-                  </button>
-                }
-              </div>
-
-              <p class="text-xs font-mono text-[#8E919B] text-center">
-                Closed loop: 06 Growth feeds expanded vision back into 01 Dream
-              </p>
-            </div>
+            <app-sak-cycle-timeline-list
+              class="contents"
+              [stages]="stages"
+              [activeStageId]="activeStageId()"
+              [visitedIds]="visitedIds()"
+              [autoCycling]="autoCycling()"
+              [transitionTick]="transitionTick()"
+              [currentIntervalMs]="currentIntervalMs()"
+              (selectStage)="selectStage($event)"
+            ></app-sak-cycle-timeline-list>
           }
 
           <!-- Quick Stage Stepper Strip + Keyboard Hint -->
@@ -781,228 +261,35 @@ const DIAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
           </div>
         </div>
 
-        <!-- Animated Stage State Inspector (Right Zone) -->
-        <div
-          [class]="
-            'lg:col-span-6 p-6 sm:p-7 flex flex-col justify-between gap-6 bg-[#0E0E12] ' +
-            (activeStage().metal === 'gold'
-              ? 'atelier-card-gold'
-              : activeStage().metal === 'silver'
-                ? 'atelier-card-silver'
-                : 'atelier-card-copper')
-          "
-        >
-          @for (tickId of [transitionTick()]; track tickId) {
-            <div class="space-y-5 sak-panel-enter">
-              <!-- Unboxed Clean Metadata Header -->
-              <div class="space-y-1.5 border-b border-[#222228] pb-4">
-                <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[#9EA0AA]">
-                  <span class="text-[var(--accent-secondary)] tabular-nums">
-                    Stage {{ activeStage().step }} of 06
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span class="text-[var(--accent-bright)]">{{ activeStage().companion }}</span>
-                  <span aria-hidden="true">·</span>
-                  <span class="text-[#C0C2C9]">{{ activeStage().thai }}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Lane: {{ activeStage().id }}</span>
-                </div>
-                <h3 class="font-display text-2xl sm:text-3xl font-semibold text-[var(--accent-bright)]">
-                  {{ activeStage().label }}
-                </h3>
-                <p class="text-sm text-[#C0C2C9]">
-                  {{ activeStage().subtitle }}
-                </p>
-              </div>
-
-              <!-- Live State Transition Readout -->
-              <div class="p-4 rounded-xl bg-[#09090C] border border-[#24242C] space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                  <span class="text-[var(--accent-bright)]">
-                    @if (transitionMeta().direction === 'same') {
-                      Current State: {{ activeStage().label }}
-                    } @else {
-                      Transition: {{ transitionMeta().from.label }} → {{ transitionMeta().to.label }}
-                    }
-                  </span>
-                  <span class="text-[#8E919B]">
-                    Next: {{ nextStage().step }} {{ nextStage().label }}
-                  </span>
-                </div>
-                <p class="text-xs text-[#B5B7C0] leading-relaxed">
-                  {{ transitionMeta().narrative }}
-                </p>
-                @if (autoCycling()) {
-                  <div class="h-1 rounded-full bg-[#1C1C22] overflow-hidden mt-1">
-                    <div
-                      class="h-full bg-[var(--accent)] sak-auto-progress"
-                      [style.animation-duration.ms]="currentIntervalMs()"
-                    ></div>
-                  </div>
-                }
-              </div>
-
-              <!-- Guiding Principle & Essence (Clean Editorial Typography) -->
-              <div class="space-y-2.5">
-                <p class="text-sm sm:text-[15px] text-[#ECECEF] leading-relaxed italic">
-                  &ldquo;{{ activeStage().principle }}&rdquo;
-                </p>
-                <p class="text-sm text-[#B5B7C0] leading-relaxed">
-                  {{ activeStage().essence }}
-                </p>
-              </div>
-
-              <!-- Structured Tool-Call Schema -->
-              <div class="p-4 rounded-xl bg-[#08080A] border border-[#22222A] space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                  <span class="text-[#8E919B]">Expected &lt;tool_call&gt;</span>
-                  <span class="text-[var(--accent-bright)]">{{ activeStage().expectedTool }}</span>
-                </div>
-                <pre class="text-[11px] font-mono text-[#C0C2C9] overflow-x-auto m-0 leading-relaxed">{{ activeStage().toolPreview }}</pre>
-              </div>
-
-              <!-- Bilingual Prompt Preview -->
-              <div class="space-y-1.5">
-                <p class="text-xs font-mono text-[var(--accent-secondary)]">
-                  Bilingual Stage Prompt
-                </p>
-                <p class="text-xs sm:text-sm text-[#D2D4DC] leading-relaxed">
-                  {{ activeStage().prompt }}
-                </p>
-              </div>
-
-              <!-- Dream Stage Deep-Dive Trigger: Vision Metrics & Speculative GGUF Blueprints -->
-              @if (activeStage().id === 'dream') {
-                <div class="p-4 rounded-xl bg-[#110F0A] border border-[#3E3219] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-0.5">
-                    <p class="text-xs font-mono text-[var(--accent-bright)]">
-                      Dream Deep-Dive · Vision &amp; Quantization Lab
-                    </p>
-                    <p class="text-xs text-[#B5B7C0]">
-                      Inspect 3-year edge AI targets and model 0.5B–7B GGUF quantization memory, KV cache, and CLI recipes.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="openDreamModal()"
-                    class="px-4 py-2 text-xs font-semibold text-[var(--accent-bright)] bg-[#1A160B] border border-[var(--accent)] hover:bg-[#241E0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Explore Dream Blueprint
-                  </button>
-                </div>
-
-                <!-- Dream Stage Interactive Expansion Panel: Generative Conceptual Seed Discovery & Latent Space Exploration -->
-                <app-dream-latent-panel
-                  (sendLatentPrompt)="handleDreamBlueprintPrompt($event)"
-                ></app-dream-latent-panel>
-              }
-
-              <!-- Hope Stage Interactive Expansion Panel: Zero-Shot Inference Pipelines & Generation Latency -->
-              @if (activeStage().id === 'hope') {
-                <app-hope-pipeline-panel
-                  (sendPipelinePrompt)="handleHopePipelinePrompt($event)"
-                ></app-hope-pipeline-panel>
-              }
-
-              <!-- Care Stage Interactive Expansion Panel: Model Alignment, Safety Fine-Tuning & Bias Mitigation -->
-              @if (activeStage().id === 'care') {
-                <app-care-alignment-panel
-                  (sendAlignmentPrompt)="handleCareAlignmentPrompt($event)"
-                ></app-care-alignment-panel>
-              }
-
-              <!-- Joy Stage Deep-Dive Trigger: Creative Reinforcement Learning & Expressive Persona Weights -->
-              @if (activeStage().id === 'joy') {
-                <div class="p-4 rounded-xl bg-[#110F0A] border border-[#3E3219] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-0.5">
-                    <p class="text-xs font-mono text-[var(--accent-bright)]">
-                      Joy Deep-Dive · Creative RL &amp; Persona Weights
-                    </p>
-                    <p class="text-xs text-[#B5B7C0]">
-                      Compare GRPO/RLOO/PPO/SPIN policies, tune SakTan LoRA persona weights, and inspect live adapter merge manifests.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="openJoyModal()"
-                    class="px-4 py-2 text-xs font-semibold text-[var(--accent-bright)] bg-[#1A160B] border border-[var(--accent)] hover:bg-[#241E0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    Explore Joy RL Lab
-                  </button>
-                </div>
-              }
-
-              <!-- Trust Stage Interactive Expansion Panel: Verifiable Provenance, Cryptographic Hashing & Tamper-Evident Weights -->
-              @if (activeStage().id === 'trust') {
-                <app-trust-provenance-panel
-                  (sendProvenancePrompt)="handleTrustProvenancePrompt($event)"
-                ></app-trust-provenance-panel>
-              }
-
-              <!-- Growth Stage Interactive Expansion Panel: Autonomous Skill Acquisition, Recursive Self-Play & Domain Adaptation -->
-              @if (activeStage().id === 'growth') {
-                <app-growth-evolution-panel
-                  (sendGrowthPrompt)="handleGrowthEvolutionPrompt($event)"
-                ></app-growth-evolution-panel>
-              }
-            </div>
-          }
-
-          <!-- Transition History Trail & Primary Action -->
-          <div class="pt-4 border-t border-[#222228] space-y-3.5">
-            <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono text-[#8E919B]">
-              <span class="text-[#9EA0AA]">State trail:</span>
-              @for (item of recentTrail(); track $index; let isLast = $last) {
-                <span [class]="isLast ? 'text-[var(--accent-bright)] font-semibold' : 'text-[#8E919B]'">
-                  {{ item }}
-                </span>
-                @if (!isLast) {
-                  <span aria-hidden="true" class="text-[#565863]">→</span>
-                }
-              }
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-sound="stage"
-                  (click)="stepStage(1)"
-                  class="px-3.5 py-2 text-xs font-medium text-[#C0C2C9] bg-[#141418] border border-[#2C2C34] hover:border-[var(--accent-secondary)] hover:text-[#ECECEF] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Advance to {{ nextStage().label }} →
-                </button>
-                <button
-                  type="button"
-                  (click)="journalStage.emit(activeStage())"
-                  class="px-3.5 py-2 text-xs font-medium text-[var(--accent-secondary)] bg-[#14110D] border border-[#3E2A1A] hover:border-[var(--accent)] hover:text-[var(--accent-bright)] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Journal {{ activeStage().label }}
-                </button>
-              </div>
-              <button
-                type="button"
-                (click)="tryStagePrompt.emit(activeStage())"
-                class="gold-btn w-full sm:w-auto px-5 py-2.5 sm:py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Load {{ activeStage().label }} in Chat
-              </button>
-            </div>
-          </div>
-        </div>
+        <app-sak-cycle-stage-inspector
+          class="contents"
+          [activeStage]="activeStage()"
+          [nextStage]="nextStage()"
+          [transitionMeta]="transitionMeta()"
+          [transitionTick]="transitionTick()"
+          [autoCycling]="autoCycling()"
+          [currentIntervalMs]="currentIntervalMs()"
+          [recentTrail]="recentTrail()"
+          (advanceStage)="stepStage(1)"
+          (journalStage)="journalStage.emit($event)"
+          (tryStagePrompt)="tryStagePrompt.emit($event)"
+          (openDreamModal)="openDreamModal()"
+          (openJoyModal)="openJoyModal()"
+          (customPrompt)="handleCustomStagePrompt($event.stageIndex, $event.prompt)"
+        ></app-sak-cycle-stage-inspector>
       </div>
     </section>
 
     <app-dream-blueprint-modal
       [open]="dreamModalOpen()"
       (closed)="dreamModalOpen.set(false)"
-      (sendBlueprintPrompt)="handleDreamBlueprintPrompt($event)"
+      (sendBlueprintPrompt)="handleCustomStagePrompt(0, $event)"
     ></app-dream-blueprint-modal>
 
     <app-joy-rl-modal
       [open]="joyModalOpen()"
       (closed)="joyModalOpen.set(false)"
-      (sendRlPrompt)="handleJoyRlPrompt($event)"
+      (sendRlPrompt)="handleCustomStagePrompt(3, $event)"
     ></app-joy-rl-modal>
   `,
 })
@@ -1024,7 +311,6 @@ export class SakCycleVisualizerComponent implements OnDestroy {
 
   readonly stages = SAK_CYCLE_STAGES;
   readonly flowArcs = computeStageArcs(SAK_CYCLE_STAGES);
-  readonly dialTicks = DIAL_TICKS;
   readonly speeds: PlaybackSpeed[] = [0.5, 1, 2];
   readonly progressCircumference = PROGRESS_RING_CIRCUMFERENCE;
 
@@ -1144,10 +430,6 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     }
   }
 
-  diamondPoints(p: CycleParticle): string {
-    return formatDiamondPoints(p.x, p.y, p.radius, p.scale);
-  }
-
   toggleAmbientSynth(): void {
     this.audio.toggleAmbientSynth(this.activeStageId());
   }
@@ -1222,62 +504,9 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     this.joyModalOpen.set(true);
   }
 
-  handleDreamBlueprintPrompt(prompt: string): void {
-    const dreamStage = this.stages[0];
-    this.tryCustomPrompt.emit({ stage: dreamStage, prompt });
-  }
-
-  handleHopePipelinePrompt(prompt: string): void {
-    const hopeStage = this.stages[1];
-    this.tryCustomPrompt.emit({ stage: hopeStage, prompt });
-  }
-
-  handleCareAlignmentPrompt(prompt: string): void {
-    const careStage = this.stages[2];
-    this.tryCustomPrompt.emit({ stage: careStage, prompt });
-  }
-
-  handleJoyRlPrompt(prompt: string): void {
-    const joyStage = this.stages[3];
-    this.tryCustomPrompt.emit({ stage: joyStage, prompt });
-  }
-
-  handleTrustProvenancePrompt(prompt: string): void {
-    const trustStage = this.stages[4];
-    this.tryCustomPrompt.emit({ stage: trustStage, prompt });
-  }
-
-  handleGrowthEvolutionPrompt(prompt: string): void {
-    const growthStage = this.stages[5];
-    this.tryCustomPrompt.emit({ stage: growthStage, prompt });
-  }
-
-  isStageVisited(id: HouseOfSakAgentId): boolean {
-    return this.visitedIds().includes(id);
-  }
-
-  isNextArc(arc: SakCycleFlowArc): boolean {
-    return arc.fromId === this.activeStageId();
-  }
-
-  stageAccentHex(stage: SakCycleStageDetail): string {
-    if (stage.metal === "gold") return "#E5C158";
-    if (stage.metal === "silver") return "#D2D4DC";
-    return "#D68E5C";
-  }
-
-  nodeFill(stage: SakCycleStageDetail): string {
-    if (this.activeStageId() === stage.id) return "#1B170C";
-    if (this.hoveredStageId() === stage.id) return "#16161C";
-    return "#101014";
-  }
-
-  nodeStroke(stage: SakCycleStageDetail): string {
-    if (this.activeStageId() === stage.id) return "#E5C158";
-    if (this.hoveredStageId() === stage.id) return "#C0C2C9";
-    if (stage.metal === "gold") return "#8F7321";
-    if (stage.metal === "silver") return "#6E717C";
-    return "#8A5328";
+  handleCustomStagePrompt(stageIndex: number, prompt: string): void {
+    const targetStage = this.stages[stageIndex] ?? this.stages[0];
+    this.tryCustomPrompt.emit({ stage: targetStage, prompt });
   }
 
   private transitionTo(target: SakCycleStageDetail, playSound: boolean): void {
@@ -1328,8 +557,8 @@ export class SakCycleVisualizerComponent implements OnDestroy {
     }
 
     const delta = targetAngle - this.springState.angle;
-    // Gentle initial rotational impulse aligned with swing direction for responsive horological feel
-    const impulse = Math.abs(delta) > 1 ? Math.sign(delta) * Math.min(72, Math.abs(delta) * 0.45) : 0;
+    const impulse =
+      Math.abs(delta) > 1 ? Math.sign(delta) * Math.min(72, Math.abs(delta) * 0.45) : 0;
     this.springState = retargetSpringRotor(this.springState, targetAngle, impulse);
 
     if (this.springRafId !== null) {
@@ -1391,17 +620,14 @@ export class SakCycleVisualizerComponent implements OnDestroy {
 
     const step = (now: number) => {
       const rawT = Math.min(1, (now - startMs) / durationMs);
-      // Cubic ease-out settling curve
       const easedT = 1 - Math.pow(1 - rawT, 3);
       const pt = sampleQuadraticBezier(arc, easedT);
       const opacity = rawT < 0.82 ? 1 : Number(((1 - rawT) / 0.18).toFixed(2));
       this.signalPulse.set({ x: pt.x, y: pt.y, opacity });
 
       if (this.particleBurstsEnabled()) {
-        // Emit smooth wake embers behind the traveling pulse every ~36ms
         if (rawT < 0.86 && now - lastWakeEmitMs >= 36) {
           lastWakeEmitMs = now;
-          // Exact quadratic Bezier derivative B'(t) = 2(1-t)(P1-P0) + 2t(P2-P1)
           const inv = 1 - easedT;
           const tangentDx = 2 * inv * (arc.ctrlX - arc.x1) + 2 * easedT * (arc.x2 - arc.ctrlX);
           const tangentDy = 2 * inv * (arc.ctrlY - arc.y1) + 2 * easedT * (arc.y2 - arc.ctrlY);
@@ -1422,7 +648,6 @@ export class SakCycleVisualizerComponent implements OnDestroy {
           );
         }
 
-        // Fire luminous arrival corona burst right as the pulse docks with the destination node
         if (!arrivalBurstFired && rawT >= 0.82) {
           arrivalBurstFired = true;
           this.enqueueParticles(
@@ -1454,7 +679,11 @@ export class SakCycleVisualizerComponent implements OnDestroy {
   }
 
   private enqueueParticles(incoming: CycleParticle[]): void {
-    if (incoming.length === 0 || typeof window === "undefined" || typeof requestAnimationFrame === "undefined") {
+    if (
+      incoming.length === 0 ||
+      typeof window === "undefined" ||
+      typeof requestAnimationFrame === "undefined"
+    ) {
       return;
     }
     this.activeParticles.update((current) => mergeCycleParticles(current, incoming));
